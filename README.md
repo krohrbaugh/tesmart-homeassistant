@@ -122,6 +122,9 @@ Click "Configure" on the device's integration entry to change:
 input changes made with the front panel buttons or keyboard hotkeys, so Home
 Assistant only sees those changes on the next poll. Lower values notice them
 sooner.
+- **Input names**. Give any input a name such as "Desktop" or "Work laptop".
+Named inputs appear by name in the source list; inputs left blank keep their
+number. Automations can select a source by its name or its number.
 
 ## Contributions welcome
 

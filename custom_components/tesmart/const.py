@@ -17,6 +17,8 @@ ENTITY_PLACEHOLDER_INPUTS_KEY = "input_count"
 ENTITY_PLACEHOLDER_OUTPUTS_KEY = "output_count"
 
 # Options
+CONF_SOURCE_NAMES = "source_names"
 DEFAULT_SCAN_INTERVAL = 30  # seconds; the status query is a single 6-byte request
 MIN_SCAN_INTERVAL = 5
 MAX_SCAN_INTERVAL = 3600
+MAX_INPUTS = 16

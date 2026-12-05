@@ -27,13 +27,33 @@
         "step": {
             "init": {
                 "title": "TESmart options",
+                "description": "Name the inputs you use. Inputs left blank keep their number as the source name.",
                 "data": {
-                    "scan_interval": "Polling interval"
+                    "scan_interval": "Polling interval",
+                    "source_1": "Input 1 name",
+                    "source_2": "Input 2 name",
+                    "source_3": "Input 3 name",
+                    "source_4": "Input 4 name",
+                    "source_5": "Input 5 name",
+                    "source_6": "Input 6 name",
+                    "source_7": "Input 7 name",
+                    "source_8": "Input 8 name",
+                    "source_9": "Input 9 name",
+                    "source_10": "Input 10 name",
+                    "source_11": "Input 11 name",
+                    "source_12": "Input 12 name",
+                    "source_13": "Input 13 name",
+                    "source_14": "Input 14 name",
+                    "source_15": "Input 15 name",
+                    "source_16": "Input 16 name"
                 },
                 "data_description": {
                     "scan_interval": "How often to read the selected input. The switch does not report changes made with its front panel or hotkeys, so this sets how quickly Home Assistant notices them."
                 }
             }
+        },
+        "error": {
+            "duplicate_source_name": "Each input name must be unique and must not be another input's number."
         }
     }
 }
