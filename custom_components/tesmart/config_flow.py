@@ -15,9 +15,11 @@ from .api import (
     TesmartApiClientError,
 )
 from .const import (
+    CONF_SOURCE_NAMES,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     LOGGER,
+    MAX_INPUTS,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
@@ -112,35 +114,78 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class TesmartOptionsFlow(config_entries.OptionsFlow):
-    """Options for the polling interval."""
+    """Options for polling interval and input names."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Manage the options."""
+        input_count = self._input_count()
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            return self.async_create_entry(
-                data={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
-            )
+            names: dict[str, str] = {}
+            for number in range(1, input_count + 1):
+                name = (user_input.get(f"source_{number}") or "").strip()
+                if name:
+                    names[str(number)] = name
+
+            if not _source_names_are_unambiguous(names, input_count):
+                errors["base"] = "duplicate_source_name"
+            else:
+                return self.async_create_entry(
+                    data={
+                        CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                        CONF_SOURCE_NAMES: names,
+                    }
+                )
+
+        current_names = self.config_entry.options.get(CONF_SOURCE_NAMES, {})
+        schema: dict[Any, Any] = {
+            vol.Required(
+                CONF_SCAN_INTERVAL,
+                default=self.config_entry.options.get(
+                    CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                ),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=MIN_SCAN_INTERVAL,
+                    max=MAX_SCAN_INTERVAL,
+                    step=1,
+                    unit_of_measurement="s",
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            ),
+        }
+        for number in range(1, input_count + 1):
+            schema[
+                vol.Optional(
+                    f"source_{number}",
+                    description={"suggested_value": current_names.get(str(number))},
+                )
+            ] = selector.TextSelector()
 
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SCAN_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                        ),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=MIN_SCAN_INTERVAL,
-                            max=MAX_SCAN_INTERVAL,
-                            step=1,
-                            unit_of_measurement="s",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                }
-            ),
+            data_schema=vol.Schema(schema),
+            errors=errors,
         )
+
+    def _input_count(self) -> int:
+        """Return the device's input count, or the maximum if not loaded."""
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is not None and coordinator.client.input_count:
+            return coordinator.client.input_count
+        return MAX_INPUTS
+
+
+def _source_names_are_unambiguous(names: dict[str, str], input_count: int) -> bool:
+    """Each name must map back to exactly one input.
+
+    Unnamed inputs keep their number as the source name, so a name may not
+    repeat another name or equal a different input's number.
+    """
+    if len(set(names.values())) != len(names):
+        return False
+    numbers = {str(number) for number in range(1, input_count + 1)}
+    return all(name == number or name not in numbers for number, name in names.items())
