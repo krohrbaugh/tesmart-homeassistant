@@ -102,7 +102,9 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     async def async_select_source(self, source: str) -> None:
         """Select input source."""
         await self.hass.async_add_executor_job(self.select_source, source)
-        await self.coordinator.async_request_refresh()
+        # Publish the input the device reported right away instead of waiting
+        # for the debounced refresh.
+        self.coordinator.async_set_updated_data(self._client.state)
 
     @property
     def _client(self) -> TesmartApiClient:
