@@ -1,4 +1,4 @@
-"""Constants for Kramer integration."""
+"""Constants for TESmart integration."""
 from logging import Logger, getLogger
 
 LOGGER: Logger = getLogger(__package__)
@@ -15,3 +15,8 @@ DATA_STATE = "state"
 ENTITY_KEY = "tesmart_media_switch"
 ENTITY_PLACEHOLDER_INPUTS_KEY = "input_count"
 ENTITY_PLACEHOLDER_OUTPUTS_KEY = "output_count"
+
+# Options
+DEFAULT_SCAN_INTERVAL = 30  # seconds; the status query is a single 6-byte request
+MIN_SCAN_INTERVAL = 5
+MAX_SCAN_INTERVAL = 3600

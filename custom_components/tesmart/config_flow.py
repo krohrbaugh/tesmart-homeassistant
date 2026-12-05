@@ -1,10 +1,12 @@
 """Adds config flow for TESmart integration."""
 from __future__ import annotations
-from typing import TypedDict
+
+from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT
+from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT, CONF_SCAN_INTERVAL
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .api import (
@@ -12,64 +14,68 @@ from .api import (
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER
-
-class TesmartConfigInput(TypedDict):
-    """Configuration input structure."""
-
-    CONF_NAME: str
-    CONF_IP_ADDRESS: str
-    CONF_PORT: int | None
+from .const import (
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    LOGGER,
+    MAX_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
+)
 
 CONFIG_SCHEMA = vol.Schema(
     {
-        vol.Required(
-            CONF_NAME,
-        ): selector.TextSelector(
-            selector.TextSelectorConfig(
-                type=selector.TextSelectorType.TEXT
+        vol.Required(CONF_NAME): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+        ),
+        vol.Required(CONF_IP_ADDRESS): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+        ),
+        vol.Optional(CONF_PORT): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=1, max=65535, mode=selector.NumberSelectorMode.BOX
             )
         ),
-        vol.Required(
-            CONF_IP_ADDRESS,
-        ): selector.TextSelector(
-            selector.TextSelectorConfig(
-                type=selector.TextSelectorType.TEXT
-            )
-        ),
-        vol.Optional(
-            CONF_PORT,
-        ): selector.TextSelector(
-            selector.TextSelectorConfig(
-                type=selector.TextSelectorType.NUMBER
-            )
-        )
     }
 )
+
 
 class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for TESmart integration."""
 
     VERSION = 1
 
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> TesmartOptionsFlow:
+        """Return the options flow."""
+        return TesmartOptionsFlow()
+
     async def async_step_user(
         self,
-        user_input: TesmartConfigInput | None = None,
-    ) -> config_entries.FlowResult:
+        user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
         """Handle a flow initialized by the user."""
         errors: dict[str, str] = {}
-        config_input: TesmartConfigInput = user_input or {}
-
-        name: str = config_input.get(CONF_NAME, "")
-        ip_address: str = config_input.get(CONF_IP_ADDRESS, "")
-        port: int | None = config_input.get(CONF_PORT, None)
 
         if user_input is not None:
+            user_input = dict(user_input)
+            user_input[CONF_IP_ADDRESS] = user_input[CONF_IP_ADDRESS].strip()
+            if user_input.get(CONF_PORT) is not None:
+                # NumberSelector returns a float
+                user_input[CONF_PORT] = int(user_input[CONF_PORT])
+
+            # Matches entries created before unique IDs existed as well.
+            self._async_abort_entries_match(
+                {CONF_IP_ADDRESS: user_input[CONF_IP_ADDRESS]}
+            )
+
             try:
                 await self._test_connection(
-                    name = user_input[CONF_NAME],
-                    ip_address = user_input[CONF_IP_ADDRESS],
-                    port = user_input.get(CONF_PORT, None),
+                    name=user_input[CONF_NAME],
+                    ip_address=user_input[CONF_IP_ADDRESS],
+                    port=user_input.get(CONF_PORT),
                 )
             except TesmartApiClientCommunicationError as exception:
                 LOGGER.error(exception)
@@ -87,28 +93,54 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
-                CONFIG_SCHEMA,
-                suggested_values={
-                    CONF_NAME: name,
-                    CONF_IP_ADDRESS: ip_address,
-                    CONF_PORT: port
-                }
+                CONFIG_SCHEMA, user_input or {}
             ),
-            errors = errors,
+            errors=errors,
         )
 
-    async def _test_connection(self, name: str, ip_address: str, port: int | None) -> bool:
+    async def _test_connection(
+        self, name: str, ip_address: str, port: int | None
+    ) -> bool:
         """Validate device connection details."""
-        client = TesmartApiClient(
-            name = name,
-            ip_address = ip_address,
-            port = port
-        )
-        return await self.hass.async_add_executor_job(
-            self._api_connect, client
-        )
+        client = TesmartApiClient(name=name, ip_address=ip_address, port=port)
+        return await self.hass.async_add_executor_job(self._api_connect, client)
 
     def _api_connect(self, client: TesmartApiClient) -> bool:
         # Synchronous call; wrap in `hass.async_add_executor_job`
         client.refresh_state()
         return client.is_connected
+
+
+class TesmartOptionsFlow(config_entries.OptionsFlow):
+    """Options for the polling interval."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
+            )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SCAN_INTERVAL,
+                        default=self.config_entry.options.get(
+                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                        ),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=MIN_SCAN_INTERVAL,
+                            max=MAX_SCAN_INTERVAL,
+                            step=1,
+                            unit_of_measurement="s",
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
+                    ),
+                }
+            ),
+        )
