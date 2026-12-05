@@ -1,14 +1,22 @@
-"""Button platform entity implementation."""
+"""Select platform entity implementation."""
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.restore_state import RestoreEntity
 
-from .api import TesmartApiClient
+from .api import TesmartApiClient, TesmartApiClientError
 from .const import (
     DOMAIN,
 )
 from .coordinator import TesmartDataUpdateCoordinator
 from .entity import TesmartEntity
+
+LED_TIMEOUT_OPTIONS = {
+    "Off": 0,
+    "10s": 10,
+    "30s": 30,
+}
 
 SELECTORS = (
     SelectEntityDescription(
@@ -16,7 +24,7 @@ SELECTORS = (
         key="led_timeout",
         name="LED Timeout",
         icon="mdi:led-on",
-        options=["Off", "10s", "30s"],
+        options=list(LED_TIMEOUT_OPTIONS),
     ),
 )
 
@@ -32,8 +40,16 @@ async def async_setup_entry(hass, entry, async_add_devices):
     )
 
 
-class TesmartSelectEntity(TesmartEntity, SelectEntity):
-    """Representation of a TESmart media switch configuration button."""
+class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
+    """Representation of a TESmart media switch configuration select.
+
+    The Hex protocol has no command to read this setting back, so the entity
+    reports the last value it sent (restored across restarts) and marks its
+    state as assumed.
+    """
+
+    _attr_assumed_state = True
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
@@ -43,29 +59,33 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity):
         """Initialize the entity."""
         super().__init__(coordinator)
         self.entity_description = entity_description
-        self.entity_category = EntityCategory.CONFIG
-        self.name = entity_description.name
+        self._attr_name = entity_description.name
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_{entity_description.key}"
         )
-        self._attr_current_option = "Unknown"
+        self._attr_current_option = None
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last value sent to the device."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state in LED_TIMEOUT_OPTIONS:
+            self._attr_current_option = last_state.state
 
     def select_option(self, option: str) -> None:
         """Handle selection change for a TesmartSelectEntity."""
-        led_timeout = 0
-        match option:
-            case "Off":
-                led_timeout = 0
-            case "10s":
-                led_timeout = 10
-            case "30s":
-                led_timeout = 30
-        self._client.set_led_timeout_seconds(led_timeout)
+        if option not in LED_TIMEOUT_OPTIONS:
+            raise HomeAssistantError(f"Unsupported LED timeout option '{option}'.")
+        try:
+            self._client.set_led_timeout_seconds(LED_TIMEOUT_OPTIONS[option])
+        except TesmartApiClientError as exception:
+            raise HomeAssistantError(str(exception)) from exception
         self._attr_current_option = option
 
     async def async_select_option(self, option: str) -> None:
         """Handle async selection change for a TesmartSelectEntity."""
         await self.hass.async_add_executor_job(self.select_option, option)
+        self.async_write_ha_state()
 
     @property
     def _client(self) -> TesmartApiClient:
