@@ -168,17 +168,24 @@ class TesmartApiClient:
         return self.__device
 
     def _device_io(self, target: Callable[..., _T], *args: Any) -> _T:
-        """Wrap all I/O operations so that errors are translated correctly."""
+        """Wrap all I/O operations so that errors are translated correctly.
+
+        The `MediaSwitch` instance is deliberately kept after an I/O error:
+        `teeheesmart` opens a fresh TCP connection for every request, so the
+        instance holds no broken socket. Re-creating it would re-run its input
+        count detection, which switches through every input on the device and
+        visibly flips the connected displays after each network blip.
+        """
         try:
             result = target(*args)
-        except (TimeoutError, ConnectionRefusedError) as exception:
-            self.__device = None
+        except OSError as exception:
+            # Covers timeouts, refused connections, unreachable hosts and DNS
+            # failures (all `OSError` subclasses).
             raise TesmartApiClientCommunicationError(
                 f"Failed connecting to device '{self._name}' at {self._device_url}:"
                 f" {exception}"
             ) from exception
         except Exception as exception:
-            self.__device = None
             raise TesmartApiClientError(
                 f"Unknown error connecting to device '{self._name}' at {self._device_url}: "
                 f" {exception}"
