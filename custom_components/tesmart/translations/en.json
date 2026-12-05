@@ -18,6 +18,9 @@
         "error": {
             "connection": "Unable to connect to the device.",
             "unknown": "Unknown error occurred."
+        },
+        "abort": {
+            "already_configured": "This device is already configured."
         }
     }
 }
