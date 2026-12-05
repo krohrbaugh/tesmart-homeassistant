@@ -4,9 +4,6 @@ from homeassistant.components.switch import SwitchEntity, SwitchEntityDescriptio
 from homeassistant.const import EntityCategory
 
 from .api import TesmartApiClient
-from .const import (
-    DOMAIN,
-)
 from .coordinator import TesmartDataUpdateCoordinator
 from .entity import TesmartEntity
 
@@ -28,7 +25,7 @@ SWITCHES = (
 
 async def async_setup_entry(hass, entry, async_add_devices):
     """Set up devices based on config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_devices(
         TesmartSwitchEntity(
             coordinator=coordinator, entity_description=entity_description

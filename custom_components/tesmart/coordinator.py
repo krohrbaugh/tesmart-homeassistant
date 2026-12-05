@@ -19,7 +19,7 @@ from .const import DOMAIN, LOGGER
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-class TesmartDataUpdateCoordinator(DataUpdateCoordinator):
+class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     """Class to manage fetching data from devices."""
 
     config_entry: ConfigEntry
@@ -27,6 +27,7 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator):
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: ConfigEntry,
         client: TesmartApiClient,
     ) -> None:
         """Initialize."""
@@ -34,6 +35,7 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass=hass,
             logger=LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(minutes=5),
         )
