@@ -114,6 +114,15 @@ Once you've confirmed that your switch is working correctly, consider adding
 source selection to some of your automations, such as part of a universal remote
 control activity.
 
+## Options
+
+Click "Configure" on the device's integration entry to change:
+
+- **Polling interval** (default 30 seconds). TESmart switches do not report
+input changes made with the front panel buttons or keyboard hotkeys, so Home
+Assistant only sees those changes on the next poll. Lower values notice them
+sooner.
+
 ## Contributions welcome
 
 If you want to contribute to this please read the

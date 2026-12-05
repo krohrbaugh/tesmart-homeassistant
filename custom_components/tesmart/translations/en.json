@@ -22,5 +22,18 @@
         "abort": {
             "already_configured": "This device is already configured."
         }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "TESmart options",
+                "data": {
+                    "scan_interval": "Polling interval"
+                },
+                "data_description": {
+                    "scan_interval": "How often to read the selected input. The switch does not report changes made with its front panel or hotkeys, so this sets how quickly Home Assistant notices them."
+                }
+            }
+        }
     }
 }
