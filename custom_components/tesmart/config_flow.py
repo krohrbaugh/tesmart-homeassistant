@@ -5,7 +5,8 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT
+from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT, CONF_SCAN_INTERVAL
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .api import (
@@ -13,7 +14,13 @@ from .api import (
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER
+from .const import (
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    LOGGER,
+    MAX_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
+)
 
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -36,6 +43,14 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for TESmart integration."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> TesmartOptionsFlow:
+        """Return the options flow."""
+        return TesmartOptionsFlow()
 
     async def async_step_user(
         self,
@@ -94,3 +109,38 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         # Synchronous call; wrap in `hass.async_add_executor_job`
         client.refresh_state()
         return client.is_connected
+
+
+class TesmartOptionsFlow(config_entries.OptionsFlow):
+    """Options for the polling interval."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
+            )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SCAN_INTERVAL,
+                        default=self.config_entry.options.get(
+                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                        ),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=MIN_SCAN_INTERVAL,
+                            max=MAX_SCAN_INTERVAL,
+                            step=1,
+                            unit_of_measurement="s",
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
+                    ),
+                }
+            ),
+        )
