@@ -59,11 +59,7 @@ async def test_select_source(hass, config_entry, fake_switch, mock_get_media_swi
 async def test_device_is_reused_after_errors(
     hass, config_entry, fake_switch, mock_get_media_switch
 ):
-    """A failed poll must not rebuild the device.
-
-    Rebuilding re-runs teeheesmart's input detection, which switches through
-    every input on the real device.
-    """
+    """A failed poll should not rebuild the device."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     coordinator = hass.data[DOMAIN][config_entry.entry_id]
