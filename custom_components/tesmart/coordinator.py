@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
@@ -15,11 +16,11 @@ from .api import (
     TesmartApiClient,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER
+from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-class TesmartDataUpdateCoordinator(DataUpdateCoordinator):
+class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     """Class to manage fetching data from devices."""
 
     config_entry: ConfigEntry
@@ -27,6 +28,7 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator):
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: ConfigEntry,
         client: TesmartApiClient,
     ) -> None:
         """Initialize."""
@@ -34,8 +36,15 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass=hass,
             logger=LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
-            update_interval=timedelta(minutes=5),
+            # The switch never pushes changes made with its front panel or
+            # hotkeys, so this interval is how quickly HA notices them.
+            update_interval=timedelta(
+                seconds=config_entry.options.get(
+                    CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                )
+            ),
         )
 
     async def _async_update_data(self) -> TesmartApiState:

@@ -6,8 +6,10 @@ from homeassistant.components.media_player import (
     MediaPlayerEntity,
     MediaPlayerState,
 )
+from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
+    CONF_SOURCE_NAMES,
     DATA_INPUT_COUNT,
     DATA_OUTPUT_COUNT,
     DATA_SOURCE_LIST,
@@ -15,7 +17,7 @@ from .const import (
     DATA_STATE,
     DOMAIN,
 )
-from .api import TesmartApiClient
+from .api import TesmartApiClient, TesmartApiClientError
 from .coordinator import TesmartDataUpdateCoordinator
 from .entity import TesmartEntity
 
@@ -29,7 +31,7 @@ ENTITY_DESCRIPTIONS = (
 
 async def async_setup_entry(hass, entry, async_add_devices):
     """Set up devices based on config entry."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_devices(
         TesmartMediaPlayer(
             coordinator=coordinator,
@@ -68,12 +70,18 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     @property
     def source(self) -> str | None:
         """Name of the current input source."""
-        return self._prop(DATA_SOURCE_SELECTED)
+        selected = self._prop(DATA_SOURCE_SELECTED)
+        if selected is None:
+            return None
+        return self._source_names.get(selected, selected)
 
     @property
     def source_list(self) -> list[str] | None:
         """List of available input sources."""
-        return self._prop(DATA_SOURCE_LIST)
+        sources = self._prop(DATA_SOURCE_LIST)
+        if sources is None:
+            return None
+        return [self._source_names.get(source, source) for source in sources]
 
     @property
     def state(self) -> MediaPlayerState | None:
@@ -81,17 +89,31 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         return self._prop(DATA_STATE)
 
     def select_source(self, source: str) -> None:
-        """Select input source."""
-        self._client.select_source(source)
+        """Select input source by its name or input number."""
+        number = next(
+            (num for num, name in self._source_names.items() if name == source),
+            source,
+        )
+        try:
+            self._client.select_source(number)
+        except TesmartApiClientError as exception:
+            raise HomeAssistantError(str(exception)) from exception
 
     async def async_select_source(self, source: str) -> None:
         """Select input source."""
         await self.hass.async_add_executor_job(self.select_source, source)
-        await self.coordinator.async_request_refresh()
+        # Publish the input the device reported right away instead of waiting
+        # for the debounced refresh.
+        self.coordinator.async_set_updated_data(self._client.state)
 
     @property
     def _client(self) -> TesmartApiClient:
         return self.coordinator.client
+
+    @property
+    def _source_names(self) -> dict[str, str]:
+        """User-defined names keyed by input number as a string."""
+        return self.coordinator.config_entry.options.get(CONF_SOURCE_NAMES, {})
 
     def _prop(self, key: str):
         return self.coordinator.data.get(key)
