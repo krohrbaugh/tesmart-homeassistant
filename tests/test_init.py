@@ -7,7 +7,9 @@ from homeassistant.components.media_player import (
     SERVICE_SELECT_SOURCE,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
+from homeassistant.const import ATTR_ENTITY_ID, STATE_ON, STATE_UNAVAILABLE
+
+from custom_components.tesmart.const import DOMAIN
 
 ENTITY_ID = "media_player.desk_kvm"
 
@@ -52,3 +54,24 @@ async def test_select_source(hass, config_entry, fake_switch, mock_get_media_swi
 
     assert ("select_source", 3) in fake_switch.calls
     assert hass.states.get(ENTITY_ID).attributes["source"] == "3"
+
+
+async def test_device_is_reused_after_errors(
+    hass, config_entry, fake_switch, mock_get_media_switch
+):
+    """A failed poll should not rebuild the device."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+
+    fake_switch.offline = True
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
+
+    fake_switch.offline = False
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY_ID).state == STATE_ON
+
+    mock_get_media_switch.assert_called_once()
