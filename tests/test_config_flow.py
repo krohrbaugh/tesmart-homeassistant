@@ -44,6 +44,19 @@ async def test_user_flow_connection_error(hass, mock_get_media_switch):
     assert result["errors"] == {"base": "connection"}
 
 
+async def test_user_flow_unreachable_host(hass, mock_get_media_switch):
+    """Any OS-level network error, not just a refusal, is a connection error."""
+    mock_get_media_switch.side_effect = OSError(113, "No route to host")
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+
+    assert result["errors"] == {"base": "connection"}
+
+
 async def test_user_flow_unknown_error(hass, mock_get_media_switch):
     """Unexpected errors map to the unknown error."""
     mock_get_media_switch.side_effect = ValueError("bad url")
