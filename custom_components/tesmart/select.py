@@ -1,4 +1,5 @@
 """Select platform entity implementation."""
+
 from typing import cast
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
