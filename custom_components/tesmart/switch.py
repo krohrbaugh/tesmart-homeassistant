@@ -1,5 +1,7 @@
 """Switch platform entity implementation."""
 
+from typing import cast
+
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import STATE_OFF, STATE_ON, EntityCategory
 from homeassistant.exceptions import HomeAssistantError
@@ -58,7 +60,8 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
         """Initialize the entity."""
         super().__init__(coordinator)
         self.entity_description = entity_description
-        self._attr_name = entity_description.name
+        self._attr_name = entity_description.name if isinstance(
+            entity_description.name, str) else None
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_{entity_description.key}"
         )
@@ -72,20 +75,20 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
             self._attr_is_on = last_state.state == STATE_ON
 
     def turn_on(self, **kwargs) -> None:
-        """Handle switch on of a TesmartSwitchEntity."""
+        """Turn the switch on."""
         self._set(True)
 
     def turn_off(self, **kwargs) -> None:
-        """Handle switch off of a TesmartSwitchEntity."""
+        """Turn the switch off."""
         self._set(False)
 
     async def async_turn_on(self, **kwargs) -> None:
-        """Handle async switch on of a TesmartSwitchEntity."""
+        """Asynchronously turn the switch on."""
         await self.hass.async_add_executor_job(self.turn_on)
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs) -> None:
-        """Handle async switch off of a TesmartSwitchEntity."""
+        """Asynchronously turn the switch off."""
         await self.hass.async_add_executor_job(self.turn_off)
         self.async_write_ha_state()
 
@@ -102,4 +105,4 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
 
     @property
     def _client(self) -> TesmartApiClient:
-        return self.coordinator.client
+        return cast(TesmartDataUpdateCoordinator, self.coordinator).client

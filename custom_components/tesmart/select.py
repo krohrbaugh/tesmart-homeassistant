@@ -1,4 +1,5 @@
 """Select platform entity implementation."""
+from typing import cast
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
@@ -59,7 +60,8 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
         """Initialize the entity."""
         super().__init__(coordinator)
         self.entity_description = entity_description
-        self._attr_name = entity_description.name
+        self._attr_name = entity_description.name if isinstance(
+            entity_description.name, str) else None
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_{entity_description.key}"
         )
@@ -73,9 +75,10 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
             self._attr_current_option = last_state.state
 
     def select_option(self, option: str) -> None:
-        """Handle selection change for a TesmartSelectEntity."""
+        """Select an option."""
         if option not in LED_TIMEOUT_OPTIONS:
-            raise HomeAssistantError(f"Unsupported LED timeout option '{option}'.")
+            raise HomeAssistantError(
+                f"Unsupported LED timeout option '{option}'.")
         try:
             self._client.set_led_timeout_seconds(LED_TIMEOUT_OPTIONS[option])
         except TesmartApiClientError as exception:
@@ -83,10 +86,10 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
         self._attr_current_option = option
 
     async def async_select_option(self, option: str) -> None:
-        """Handle async selection change for a TesmartSelectEntity."""
+        """Asynchronously select an option."""
         await self.hass.async_add_executor_job(self.select_option, option)
         self.async_write_ha_state()
 
     @property
     def _client(self) -> TesmartApiClient:
-        return self.coordinator.client
+        return cast(TesmartDataUpdateCoordinator, self.coordinator).client
