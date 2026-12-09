@@ -7,7 +7,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .api import TesmartApiClient
+from .api import TesmartApiClient, TesmartApiClientError
 from .coordinator import TesmartDataUpdateCoordinator
 from .entity import TesmartEntity
 
