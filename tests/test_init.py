@@ -9,7 +9,6 @@ from homeassistant.components.media_player import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON, STATE_UNAVAILABLE
 
-from custom_components.tesmart.const import DOMAIN
 
 ENTITY_ID = "media_player.desk_kvm"
 
@@ -62,7 +61,7 @@ async def test_device_is_reused_after_errors(
     """A failed poll should not rebuild the device."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
-    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
 
     fake_switch.offline = True
     await coordinator.async_refresh()
