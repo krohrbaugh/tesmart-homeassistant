@@ -16,7 +16,7 @@ from .api import (
     TesmartApiClient,
     TesmartApiClientError,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER
+from .const import CONF_SCAN_INTERVAL_DEFAULT_SEC, DOMAIN, LOGGER
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
@@ -38,11 +38,9 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
             logger=LOGGER,
             config_entry=config_entry,
             name=DOMAIN,
-            # The switch never pushes changes made with its front panel or
-            # hotkeys, so this interval is how quickly HA notices them.
             update_interval=timedelta(
                 seconds=config_entry.options.get(
-                    CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+                    CONF_SCAN_INTERVAL, CONF_SCAN_INTERVAL_DEFAULT_SEC
                 )
             ),
         )

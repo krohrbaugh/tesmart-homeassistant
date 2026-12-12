@@ -6,7 +6,7 @@ from datetime import timedelta
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.tesmart.const import DEFAULT_SCAN_INTERVAL
+from custom_components.tesmart.const import CONF_SCAN_INTERVAL_DEFAULT_SEC
 
 
 async def _setup(hass, config_entry):
@@ -19,7 +19,7 @@ async def test_default_scan_interval(hass, config_entry, mock_get_media_switch):
     await _setup(hass, config_entry)
 
     assert config_entry.runtime_data.update_interval == timedelta(
-        seconds=DEFAULT_SCAN_INTERVAL
+        seconds=CONF_SCAN_INTERVAL_DEFAULT_SEC
     )
 
 

@@ -35,5 +35,10 @@
                 }
             }
         }
+    },
+    "selector": {
+        "scan_interval": {
+            "unit_of_measurement": "seconds"
+        }
     }
 }

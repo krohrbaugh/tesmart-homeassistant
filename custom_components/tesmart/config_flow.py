@@ -18,11 +18,11 @@ from .api import (
     TesmartApiClientError,
 )
 from .const import (
-    DEFAULT_SCAN_INTERVAL,
+    CONF_SCAN_INTERVAL_DEFAULT_SEC,
+    CONF_SCAN_INTERVAL_MAX_SEC,
+    CONF_SCAN_INTERVAL_MIN_SEC,
     DOMAIN,
     LOGGER,
-    MAX_SCAN_INTERVAL,
-    MIN_SCAN_INTERVAL,
 )
 
 CONFIG_SCHEMA = probatio.Schema(
@@ -36,6 +36,24 @@ CONFIG_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_PORT): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=1, max=65535, mode=selector.NumberSelectorMode.BOX
+            )
+        ),
+    }
+)
+
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(
+            CONF_SCAN_INTERVAL,
+            default=CONF_SCAN_INTERVAL_DEFAULT_SEC,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=CONF_SCAN_INTERVAL_MIN_SEC,
+                max=CONF_SCAN_INTERVAL_MAX_SEC,
+                step=1,
+                unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.BOX,
+                translation_key=CONF_SCAN_INTERVAL,
             )
         ),
     }
@@ -62,6 +80,24 @@ class TesmartConfigData:
             CONF_NAME: self.name,
             CONF_IP_ADDRESS: self.ip_address,
             CONF_PORT: self.port,
+        }
+
+
+@dataclass
+class TesmartOptionsData:
+    """Options input data class."""
+
+    scan_interval: int
+
+    def __init__(self, scan_interval: Number | None):
+        """Initialize and validate input values."""
+        self.scan_interval = probatio.Coerce(int)(
+            scan_interval) if scan_interval is not None else CONF_SCAN_INTERVAL_DEFAULT_SEC
+
+    def to_mapping(self) -> dict[str, Any]:
+        """Convert to a dictionary mapping."""
+        return {
+            CONF_SCAN_INTERVAL: self.scan_interval,
         }
 
 
@@ -142,28 +178,16 @@ class TesmartOptionsFlow(config_entries.OptionsFlow):
     ) -> config_entries.ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
+            options_data = TesmartOptionsData(
+                scan_interval=user_input.get(CONF_SCAN_INTERVAL)
+            )
             return self.async_create_entry(
-                data={CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
+                data=options_data.to_mapping()
             )
 
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SCAN_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                        ),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=MIN_SCAN_INTERVAL,
-                            max=MAX_SCAN_INTERVAL,
-                            step=1,
-                            unit_of_measurement="s",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                }
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
             ),
         )
