@@ -17,13 +17,16 @@ from .const import (
 
 _T = TypeVar("_T")
 
+
 class TesmartApiClientError(Exception):
     """Exception to indicate a general API error."""
+
 
 class TesmartApiClientCommunicationError(
     TesmartApiClientError
 ):
     """Exception to indicate a communication error."""
+
 
 class TesmartApiState(TypedDict):
     """Serialized state of a media switch device."""
@@ -33,6 +36,7 @@ class TesmartApiState(TypedDict):
     DATA_SOURCE_LIST: list[str]
     DATA_SOURCE_SELECTED: int
     DATA_STATE: MediaPlayerState
+
 
 class TesmartApiClient:
     """Wraps synchronous teeheesmart client."""
@@ -96,7 +100,8 @@ class TesmartApiClient:
     def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
         """Configure LED timeout."""
         try:
-            self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
+            self._device_io(self._device.set_led_timeout_seconds,
+                            led_timeout_seconds)
         except ValueError as exception:
             msg = f"Invalid timeout setting '{led_timeout_seconds}'."
             LOGGER.warning(msg)
@@ -104,7 +109,8 @@ class TesmartApiClient:
 
     def set_auto_input_detection(self, enable_auto_input_detection: bool) -> None:
         """Configure auto input detection."""
-        self._device_io(self._device.set_auto_input_detection, enable_auto_input_detection)
+        self._device_io(self._device.set_auto_input_detection,
+                        enable_auto_input_detection)
 
     @property
     def state(self) -> TesmartApiState:
@@ -171,14 +177,13 @@ class TesmartApiClient:
         """Wrap all I/O operations so that errors are translated correctly."""
         try:
             result = target(*args)
-        except (TimeoutError, ConnectionRefusedError) as exception:
-            self.__device = None
+        except OSError as exception:
+            # Timeouts, refused connections, unreachable hosts, and DNS failures
             raise TesmartApiClientCommunicationError(
                 f"Failed connecting to device '{self._name}' at {self._device_url}:"
                 f" {exception}"
             ) from exception
         except Exception as exception:
-            self.__device = None
             raise TesmartApiClientError(
                 f"Unknown error connecting to device '{self._name}' at {self._device_url}: "
                 f" {exception}"
