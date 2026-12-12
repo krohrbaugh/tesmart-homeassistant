@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from numbers import Number
 from typing import Any
 
+import probatio
+
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT
 from homeassistant.helpers import selector
-import probatio
 
 from .api import (
     TesmartApiClient,
