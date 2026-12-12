@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT
 from homeassistant.helpers import selector
+import probatio
 
 from .api import (
     TesmartApiClient,
@@ -15,15 +15,15 @@ from .api import (
 )
 from .const import DOMAIN, LOGGER
 
-CONFIG_SCHEMA = vol.Schema(
+CONFIG_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_NAME): selector.TextSelector(
+        probatio.Required(CONF_NAME): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
         ),
-        vol.Required(CONF_IP_ADDRESS): selector.TextSelector(
+        probatio.Required(CONF_IP_ADDRESS): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
         ),
-        vol.Optional(CONF_PORT): selector.NumberSelector(
+        probatio.Optional(CONF_PORT): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=1, max=65535, mode=selector.NumberSelectorMode.BOX
             )
