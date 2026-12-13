@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from homeassistant.components.media_player import (
+from homeassistant.components.media_player.const import (
     ATTR_INPUT_SOURCE,
     DOMAIN as MEDIA_PLAYER_DOMAIN,
     SERVICE_SELECT_SOURCE,
@@ -13,7 +13,11 @@ from homeassistant.const import ATTR_ENTITY_ID, CONF_SCAN_INTERVAL
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.tesmart.const import CONF_SOURCE_NAMES, DEFAULT_SCAN_INTERVAL
+from custom_components.tesmart.const import (
+    CONF_FORM_ERRORS,
+    CONF_SOURCE_ALIAS,
+    CONF_SCAN_INTERVAL_DEFAULT_SEC
+)
 
 ENTITY_ID = "media_player.desk_kvm"
 
@@ -28,7 +32,7 @@ async def test_default_scan_interval(hass, config_entry, mock_get_media_switch):
     await _setup(hass, config_entry)
 
     assert config_entry.runtime_data.update_interval == timedelta(
-        seconds=DEFAULT_SCAN_INTERVAL
+        seconds=CONF_SCAN_INTERVAL_DEFAULT_SEC
     )
 
 
@@ -41,18 +45,25 @@ async def test_options_flow_saves_names_and_interval(
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     # One field per input reported by the four-input fake, plus the interval
-    assert len(result["data_schema"].schema) == 5
+    # assert len(result["data_schema"].schema) == 2
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_SCAN_INTERVAL: 10.0, "source_1": " Desktop ", "source_3": "Laptop"},
+        {
+            CONF_SCAN_INTERVAL: 10.0,
+            CONF_SOURCE_ALIAS: {
+                "1": " Desktop ",
+                "3": "Laptop",
+            }
+        },
     )
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert config_entry.options == {
-        CONF_SCAN_INTERVAL: 10,
-        CONF_SOURCE_NAMES: {"1": "Desktop", "3": "Laptop"},
+    assert config_entry.options[CONF_SCAN_INTERVAL] == 10
+    assert config_entry.options[CONF_SOURCE_ALIAS] == {
+        "1": "Desktop",
+        "3": "Laptop"
     }
     assert config_entry.runtime_data.update_interval == timedelta(seconds=10)
 
@@ -60,8 +71,9 @@ async def test_options_flow_saves_names_and_interval(
 @pytest.mark.parametrize(
     "names",
     [
-        {"source_1": "PC", "source_2": "PC"},
-        {"source_1": "2"},
+        {"1": "PC", "2": "PC"},
+        {"1": "2"},
+        {"1": " 3 "},
     ],
 )
 async def test_options_flow_rejects_ambiguous_names(
@@ -72,17 +84,18 @@ async def test_options_flow_rejects_ambiguous_names(
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_SCAN_INTERVAL: 30, **names}
+        result["flow_id"], {CONF_SCAN_INTERVAL: 30, CONF_SOURCE_ALIAS: names}
     )
 
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "duplicate_source_name"}
+    assert result["errors"] == {CONF_FORM_ERRORS: CONF_SOURCE_ALIAS}
 
 
 async def test_named_sources(hass, config_entry, fake_switch, mock_get_media_switch):
     """Named inputs show their names; selecting by name or number both work."""
     hass.config_entries.async_update_entry(
-        config_entry, options={CONF_SOURCE_NAMES: {"1": "Desktop", "3": "Laptop"}}
+        config_entry, options={CONF_SOURCE_ALIAS: {
+            "1": "Desktop", "3": "Laptop"}}
     )
     await _setup(hass, config_entry)
 

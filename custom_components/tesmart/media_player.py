@@ -1,15 +1,17 @@
 """Media Player platform entity implementation."""
-from homeassistant.components.media_player import (
+from homeassistant.components.media_player.const import (
     MediaPlayerDeviceClass,
-    MediaPlayerEntityDescription,
     MediaPlayerEntityFeature,
+    MediaPlayerState
+)
+from homeassistant.components.media_player import (
     MediaPlayerEntity,
-    MediaPlayerState,
+    MediaPlayerEntityDescription
 )
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
-    CONF_SOURCE_NAMES,
+    CONF_SOURCE_ALIAS,
     DATA_INPUT_COUNT,
     DATA_OUTPUT_COUNT,
     DATA_SOURCE_LIST,
@@ -29,6 +31,7 @@ ENTITY_DESCRIPTIONS = (
     ),
 )
 
+
 async def async_setup_entry(hass, entry, async_add_devices):
     """Set up devices based on config entry."""
     coordinator = entry.runtime_data
@@ -39,6 +42,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
         )
         for entity_description in ENTITY_DESCRIPTIONS
     )
+
 
 class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     """Representation of a TESmart media switch."""
@@ -111,7 +115,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     @property
     def _source_names(self) -> dict[str, str]:
         """User-defined names keyed by input number as a string."""
-        return self.coordinator.config_entry.options.get(CONF_SOURCE_NAMES, {})
+        return self.coordinator.config_entry.options.get(CONF_SOURCE_ALIAS, {})
 
     def _prop(self, key: str):
         return self.coordinator.data.get(key)
