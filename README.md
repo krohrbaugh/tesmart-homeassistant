@@ -119,7 +119,7 @@ control activity.
 Click "Configure" on the device's integration entry to change:
 
 - **Polling interval** (default: 30 seconds): Sets how frequently the device state is
-polled by Home Assistant.
+updated by Home Assistant.
 
 ## Contributions welcome
 

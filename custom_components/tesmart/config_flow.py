@@ -51,9 +51,9 @@ OPTIONS_SCHEMA = probatio.Schema(
                 min=CONF_SCAN_INTERVAL_MIN_SEC,
                 max=CONF_SCAN_INTERVAL_MAX_SEC,
                 step=1,
-                unit_of_measurement="s",
                 mode=selector.NumberSelectorMode.BOX,
                 translation_key=CONF_SCAN_INTERVAL,
+                unit_of_measurement="secs",
             )
         ),
     }

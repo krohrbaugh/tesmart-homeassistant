@@ -31,14 +31,16 @@
                     "scan_interval": "Polling interval"
                 },
                 "data_description": {
-                    "scan_interval": "How often to read the selected input. The switch does not report changes made with its front panel or hotkeys, so this sets how quickly Home Assistant notices them."
+                    "scan_interval": "How frequently the device state is updated."
                 }
             }
         }
     },
     "selector": {
         "scan_interval": {
-            "unit_of_measurement": "seconds"
+            "unit_of_measurement": {
+                "secs": "seconds"
+            }
         }
     }
 }
