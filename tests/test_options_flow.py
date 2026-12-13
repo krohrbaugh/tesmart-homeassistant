@@ -14,7 +14,6 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.tesmart.const import (
-    CONF_FORM_ERRORS,
     CONF_SOURCE_ALIAS,
     CONF_SCAN_INTERVAL_DEFAULT_SEC
 )
@@ -88,7 +87,7 @@ async def test_options_flow_rejects_ambiguous_names(
     )
 
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_FORM_ERRORS: CONF_SOURCE_ALIAS}
+    assert result["errors"] == {CONF_SOURCE_ALIAS: CONF_SOURCE_ALIAS}
 
 
 async def test_named_sources(hass, config_entry, fake_switch, mock_get_media_switch):

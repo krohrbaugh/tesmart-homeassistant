@@ -21,7 +21,6 @@ from .api import (
 )
 from .coordinator import TesmartDataUpdateCoordinator
 from .const import (
-    CONF_FORM_ERRORS,
     CONF_SCAN_INTERVAL_DEFAULT_SEC,
     CONF_SCAN_INTERVAL_MAX_SEC,
     CONF_SCAN_INTERVAL_MIN_SEC,
@@ -139,7 +138,7 @@ class TesmartOptionsData:
         if not self._is_scan_interval_valid():
             self._errors[CONF_SCAN_INTERVAL] = CONF_SCAN_INTERVAL
         if not self._is_source_alias_map_valid():
-            self._errors[CONF_FORM_ERRORS] = CONF_SOURCE_ALIAS
+            self._errors[CONF_SOURCE_ALIAS] = CONF_SOURCE_ALIAS
         self._is_valid = len(self._errors) == 0
 
     def _is_scan_interval_valid(self) -> bool:
