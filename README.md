@@ -114,6 +114,13 @@ Once you've confirmed that your switch is working correctly, consider adding
 source selection to some of your automations, such as part of a universal remote
 control activity.
 
+## Configuration options
+
+Click "Configure" on the device's integration entry to change:
+
+- **Polling interval** (default: 30 seconds): Sets how frequently the device state is
+updated by Home Assistant.
+
 ## Contributions welcome
 
 If you want to contribute to this please read the

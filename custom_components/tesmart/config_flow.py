@@ -8,7 +8,8 @@ from typing import Any
 import probatio
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT
+from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT, CONF_SCAN_INTERVAL
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .api import (
@@ -16,7 +17,13 @@ from .api import (
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER
+from .const import (
+    CONF_SCAN_INTERVAL_DEFAULT_SEC,
+    CONF_SCAN_INTERVAL_MAX_SEC,
+    CONF_SCAN_INTERVAL_MIN_SEC,
+    DOMAIN,
+    LOGGER,
+)
 
 CONFIG_SCHEMA = probatio.Schema(
     {
@@ -29,6 +36,24 @@ CONFIG_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_PORT): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=1, max=65535, mode=selector.NumberSelectorMode.BOX
+            )
+        ),
+    }
+)
+
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(
+            CONF_SCAN_INTERVAL,
+            default=CONF_SCAN_INTERVAL_DEFAULT_SEC,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=CONF_SCAN_INTERVAL_MIN_SEC,
+                max=CONF_SCAN_INTERVAL_MAX_SEC,
+                step=1,
+                mode=selector.NumberSelectorMode.BOX,
+                translation_key=CONF_SCAN_INTERVAL,
+                unit_of_measurement="secs",
             )
         ),
     }
@@ -58,10 +83,36 @@ class TesmartConfigData:
         }
 
 
+@dataclass
+class TesmartOptionsData:
+    """Options input data class."""
+
+    scan_interval: int
+
+    def __init__(self, scan_interval: Number | None):
+        """Initialize and validate input values."""
+        self.scan_interval = probatio.Coerce(int)(
+            scan_interval) if scan_interval is not None else CONF_SCAN_INTERVAL_DEFAULT_SEC
+
+    def to_mapping(self) -> dict[str, Any]:
+        """Convert to a dictionary mapping."""
+        return {
+            CONF_SCAN_INTERVAL: self.scan_interval,
+        }
+
+
 class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for TESmart integration."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> TesmartOptionsFlow:
+        """Return the options flow."""
+        return TesmartOptionsFlow()
 
     async def async_step_user(
         self,
@@ -117,3 +168,26 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         # Synchronous call; wrap in `hass.async_add_executor_job`
         client.refresh_state()
         return client.is_connected
+
+
+class TesmartOptionsFlow(config_entries.OptionsFlow):
+    """Options for the polling interval."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            options_data = TesmartOptionsData(
+                scan_interval=user_input.get(CONF_SCAN_INTERVAL)
+            )
+            return self.async_create_entry(
+                data=options_data.to_mapping()
+            )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
+            ),
+        )

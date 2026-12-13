@@ -22,5 +22,25 @@
         "abort": {
             "already_configured": "This device is already configured."
         }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "TESmart options",
+                "data": {
+                    "scan_interval": "Polling interval"
+                },
+                "data_description": {
+                    "scan_interval": "How frequently the device state is updated."
+                }
+            }
+        }
+    },
+    "selector": {
+        "scan_interval": {
+            "unit_of_measurement": {
+                "secs": "seconds"
+            }
+        }
     }
 }

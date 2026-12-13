@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
@@ -15,7 +16,7 @@ from .api import (
     TesmartApiClient,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER
+from .const import CONF_SCAN_INTERVAL_DEFAULT_SEC, DOMAIN, LOGGER
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
@@ -37,7 +38,11 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
             logger=LOGGER,
             config_entry=config_entry,
             name=DOMAIN,
-            update_interval=timedelta(minutes=5),
+            update_interval=timedelta(
+                seconds=config_entry.options.get(
+                    CONF_SCAN_INTERVAL, CONF_SCAN_INTERVAL_DEFAULT_SEC
+                )
+            ),
         )
 
     async def _async_update_data(self) -> TesmartApiState:
