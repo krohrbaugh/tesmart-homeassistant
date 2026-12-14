@@ -114,17 +114,14 @@ Once you've confirmed that your switch is working correctly, consider adding
 source selection to some of your automations, such as part of a universal remote
 control activity.
 
-## Options
+## Configuration options
 
 Click "Configure" on the device's integration entry to change:
 
-- **Polling interval** (default 30 seconds). TESmart switches do not report
-input changes made with the front panel buttons or keyboard hotkeys, so Home
-Assistant only sees those changes on the next poll. Lower values notice them
-sooner.
-- **Input names**. Give any input a name such as "Desktop" or "Work laptop".
-Named inputs appear by name in the source list; inputs left blank keep their
-number. Automations can select a source by its name or its number.
+- **Input alias:** Sets an alias for an input. Aliased inputs appear by name in
+the source list. Automations can select a source by number or alias.
+- **Polling interval:** (default: 30 seconds) Sets how frequently the device state is
+updated by Home Assistant.
 
 ## Contributions welcome
 

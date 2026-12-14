@@ -1,48 +1,56 @@
 """Synchronous TESmart API client."""
-from typing import Any, TypedDict, TypeVar
+from typing import Any, Final, TypedDict, TypeVar, final
 from collections.abc import Callable
 
-from homeassistant.components.media_player import MediaPlayerState
+from homeassistant.components.media_player.const import MediaPlayerState
 
 from teeheesmart import get_media_switch, MediaSwitch
 
-from .const import (
-    DATA_INPUT_COUNT,
-    DATA_OUTPUT_COUNT,
-    DATA_SOURCE_LIST,
-    DATA_SOURCE_SELECTED,
-    DATA_STATE,
-    LOGGER,
-)
+from .const import LOGGER
 
 _T = TypeVar("_T")
 
+
 class TesmartApiClientError(Exception):
     """Exception to indicate a general API error."""
+
 
 class TesmartApiClientCommunicationError(
     TesmartApiClientError
 ):
     """Exception to indicate a communication error."""
 
+
+@final
+class TesmartApiStateKeys:
+    """Enumerates the API state keys."""
+
+    INPUT_COUNT: Final = "input_count"
+    OUTPUT_COUNT: Final = "output_count"
+    SOURCE_LIST: Final = "source_list"
+    SOURCE_SELECTED: Final = "source_selected"
+    STATE: Final = "state"
+
+
 class TesmartApiState(TypedDict):
     """Serialized state of a media switch device."""
 
-    DATA_INPUT_COUNT: int
-    DATA_OUTPUT_COUNT: int
-    DATA_SOURCE_LIST: list[str]
-    DATA_SOURCE_SELECTED: int
-    DATA_STATE: MediaPlayerState
+    input_count: int
+    output_count: int
+    source_list: list[str]
+    source_selected: str
+    state: MediaPlayerState
+
 
 class TesmartApiClient:
     """Wraps synchronous teeheesmart client."""
 
     _DEFAULT_STATE: TesmartApiState = {
-        DATA_INPUT_COUNT: 0,
-        DATA_OUTPUT_COUNT: 0,
-        DATA_SOURCE_LIST: [],
-        DATA_SOURCE_SELECTED: '0',
-        DATA_STATE: MediaPlayerState.OFF,
+        TesmartApiStateKeys.INPUT_COUNT: 0,
+        TesmartApiStateKeys.OUTPUT_COUNT: 0,
+        TesmartApiStateKeys.SOURCE_LIST: [],
+        TesmartApiStateKeys.SOURCE_SELECTED: '0',
+        TesmartApiStateKeys.STATE: MediaPlayerState.OFF
     }
 
     def __init__(
@@ -79,7 +87,7 @@ class TesmartApiClient:
         self._attr_output_count = device.output_count
         self._attr_selected_source = str(device.selected_source)
 
-    def select_source(self, source: int) -> None:
+    def select_source(self, source: str) -> None:
         """Select the specified input source."""
         try:
             source_number = int(source)
@@ -98,7 +106,8 @@ class TesmartApiClient:
     def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
         """Configure LED timeout."""
         try:
-            self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
+            self._device_io(self._device.set_led_timeout_seconds,
+                            led_timeout_seconds)
         except ValueError as exception:
             msg = f"Invalid timeout setting '{led_timeout_seconds}'."
             LOGGER.warning(msg)
@@ -106,7 +115,8 @@ class TesmartApiClient:
 
     def set_auto_input_detection(self, enable_auto_input_detection: bool) -> None:
         """Configure auto input detection."""
-        self._device_io(self._device.set_auto_input_detection, enable_auto_input_detection)
+        self._device_io(self._device.set_auto_input_detection,
+                        enable_auto_input_detection)
 
     @property
     def state(self) -> TesmartApiState:
@@ -115,11 +125,11 @@ class TesmartApiClient:
             return self._DEFAULT_STATE
 
         return {
-            DATA_INPUT_COUNT: self.input_count,
-            DATA_OUTPUT_COUNT: self.output_count,
-            DATA_SOURCE_LIST: self.source_list,
-            DATA_SOURCE_SELECTED: self.selected_source,
-            DATA_STATE: MediaPlayerState.ON
+            TesmartApiStateKeys.INPUT_COUNT: self.input_count,
+            TesmartApiStateKeys.OUTPUT_COUNT: self.output_count,
+            TesmartApiStateKeys.SOURCE_LIST: self.source_list,
+            TesmartApiStateKeys.SOURCE_SELECTED: self.selected_source,
+            TesmartApiStateKeys.STATE: MediaPlayerState.ON
         }
 
     @property
@@ -148,7 +158,7 @@ class TesmartApiClient:
         return self._attr_selected_source
 
     @property
-    def source_list(self) -> list[int]:
+    def source_list(self) -> list[str]:
         """Returns the list of selectable sources."""
         return self._attr_source_list
 
@@ -173,14 +183,13 @@ class TesmartApiClient:
         """Wrap all I/O operations so that errors are translated correctly."""
         try:
             result = target(*args)
-        except (TimeoutError, ConnectionRefusedError) as exception:
-            self.__device = None
+        except OSError as exception:
+            # Timeouts, refused connections, unreachable hosts, and DNS failures
             raise TesmartApiClientCommunicationError(
                 f"Failed connecting to device '{self._name}' at {self._device_url}:"
                 f" {exception}"
             ) from exception
         except Exception as exception:
-            self.__device = None
             raise TesmartApiClientError(
                 f"Unknown error connecting to device '{self._name}' at {self._device_url}: "
                 f" {exception}"
