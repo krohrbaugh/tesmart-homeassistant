@@ -92,6 +92,7 @@ class TesmartApiClient:
         try:
             source_number = int(source)
             self._device_io(self._device.select_source, source_number)
+            self._attr_selected_source = str(self._device.selected_source)
         except ValueError as exception:
             msg = f"Invalid source identifier '{source}'."
             LOGGER.warning(msg)
