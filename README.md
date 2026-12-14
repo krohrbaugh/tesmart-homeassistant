@@ -118,7 +118,9 @@ control activity.
 
 Click "Configure" on the device's integration entry to change:
 
-- **Polling interval** (default: 30 seconds): Sets how frequently the device state is
+- **Input alias:** Sets an alias for an input. Aliased inputs appear by name in
+the source list. Automations can select a source by number or alias.
+- **Polling interval:** (default: 30 seconds) Sets how frequently the device state is
 updated by Home Assistant.
 
 ## Contributions welcome
