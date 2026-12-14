@@ -246,7 +246,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class TesmartOptionsFlow(config_entries.OptionsFlow):
-    """Options for polling interval and input names."""
+    """Customize polling and input aliases."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

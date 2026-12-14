@@ -1,4 +1,7 @@
 """Media Player platform entity implementation."""
+
+from typing import override
+
 from homeassistant.components.media_player.const import (
     MediaPlayerDeviceClass,
     MediaPlayerEntityFeature,
@@ -12,14 +15,9 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     CONF_SOURCE_ALIAS,
-    DATA_INPUT_COUNT,
-    DATA_OUTPUT_COUNT,
-    DATA_SOURCE_LIST,
-    DATA_SOURCE_SELECTED,
-    DATA_STATE,
     DOMAIN,
 )
-from .api import TesmartApiClient, TesmartApiClientError
+from .api import TesmartApiClient, TesmartApiClientError, TesmartApiStateKeys
 from .coordinator import TesmartDataUpdateCoordinator
 from .entity import TesmartEntity
 
@@ -61,45 +59,50 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         super().__init__(coordinator)
         self.entity_description = entity_description
 
-    @property
     def input_count(self) -> int:
-        """Number of inputs supported by the media player."""
-        return self._prop(DATA_INPUT_COUNT)
+        """Return number of inputs supported by the media player."""
+        input_count: int | None = self._prop(TesmartApiStateKeys.INPUT_COUNT)
+        return input_count if input_count is not None else 0
 
-    @property
     def output_count(self) -> int:
-        """Number of outputs supported by the media player."""
-        return self._prop(DATA_OUTPUT_COUNT)
+        """Return number of outputs supported by the media player."""
+        output_count: int | None = self._prop(TesmartApiStateKeys.OUTPUT_COUNT)
+        return output_count if output_count is not None else 0
 
     @property
-    def source(self) -> str | None:
+    @override
+    def source(self) -> str | None:  # type: ignore reportIncompatibleVariableOverride
         """Name of the current input source."""
-        selected = self._prop(DATA_SOURCE_SELECTED)
+        selected: str | None = self._prop(TesmartApiStateKeys.SOURCE_SELECTED)
         if selected is None:
             return None
-        return self._source_names.get(selected, selected)
+        return self._source_alias_map.get(selected, selected)
 
     @property
+    @override
     def source_list(self) -> list[str] | None:
         """List of available input sources."""
-        sources = self._prop(DATA_SOURCE_LIST)
+        sources: list[str] | None = self._prop(TesmartApiStateKeys.SOURCE_LIST)
         if sources is None:
             return None
-        return [self._source_names.get(source, source) for source in sources]
+        return [self._source_alias_map.get(source, source) for source in sources]
 
     @property
+    @override
     def state(self) -> MediaPlayerState | None:
         """State of the player."""
-        return self._prop(DATA_STATE)
+        return self._prop(TesmartApiStateKeys.STATE)
 
     def select_source(self, source: str) -> None:
-        """Select input source by its name or input number."""
-        number = next(
-            (num for num, name in self._source_names.items() if name == source),
-            source,
+        """Select source by its alias or input number."""
+        selected_source_id = next(
+            (source_id for source_id,
+             alias in self._source_alias_map.items() if alias == source),
+            source
         )
+
         try:
-            self._client.select_source(number)
+            self._client.select_source(selected_source_id)
         except TesmartApiClientError as exception:
             raise HomeAssistantError(str(exception)) from exception
 
@@ -113,9 +116,11 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         return self.coordinator.client
 
     @property
-    def _source_names(self) -> dict[str, str]:
+    def _source_alias_map(self) -> dict[str, str]:
         """User-defined names keyed by input number as a string."""
-        return self.coordinator.config_entry.options.get(CONF_SOURCE_ALIAS, {})
+        config_entry = self.coordinator.config_entry
+        options = config_entry.options if config_entry is not None else {}
+        return options.get(CONF_SOURCE_ALIAS, {})
 
     def _prop(self, key: str):
         return self.coordinator.data.get(key)
