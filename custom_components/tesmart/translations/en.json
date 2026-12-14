@@ -26,8 +26,8 @@
     "options": {
         "step": {
             "init": {
-                "title": "TESmart options",
-                "description": "Name the inputs you use. Inputs left blank keep their number as the source name.",
+                "title": "Device options",
+                "description": "Customize behavior to suit your needs.",
                 "data": {
                     "scan_interval": "Polling interval"
                 },
