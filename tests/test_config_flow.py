@@ -1,4 +1,5 @@
 """Tests for the TESmart config flow."""
+
 from __future__ import annotations
 
 from unittest.mock import patch
@@ -9,11 +10,7 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.tesmart.const import DOMAIN
 
-USER_INPUT = {
-    CONF_NAME: "Desk KVM",
-    CONF_IP_ADDRESS: " 10.0.0.5 ",
-    CONF_PORT: 5000.0
-}
+USER_INPUT = {CONF_NAME: "Desk KVM", CONF_IP_ADDRESS: " 10.0.0.5 ", CONF_PORT: 5000.0}
 
 
 async def test_user_flow_creates_entry(hass, mock_get_media_switch):

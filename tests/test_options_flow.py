@@ -1,4 +1,5 @@
 """Tests for the options flow: polling interval and source names."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -15,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.tesmart.const import (
     CONF_SOURCE_ALIAS,
-    CONF_SCAN_INTERVAL_DEFAULT_SEC
+    CONF_SCAN_INTERVAL_DEFAULT_SEC,
 )
 
 ENTITY_ID = "media_player.desk_kvm"
@@ -53,17 +54,14 @@ async def test_options_flow_saves_names_and_interval(
             CONF_SOURCE_ALIAS: {
                 "1": " Desktop ",
                 "3": "Laptop",
-            }
+            },
         },
     )
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_SCAN_INTERVAL] == 10
-    assert config_entry.options[CONF_SOURCE_ALIAS] == {
-        "1": "Desktop",
-        "3": "Laptop"
-    }
+    assert config_entry.options[CONF_SOURCE_ALIAS] == {"1": "Desktop", "3": "Laptop"}
     assert config_entry.runtime_data.update_interval == timedelta(seconds=10)
 
 
@@ -93,8 +91,7 @@ async def test_options_flow_rejects_ambiguous_names(
 async def test_named_sources(hass, config_entry, fake_switch, mock_get_media_switch):
     """Named inputs show their names; selecting by name or number both work."""
     hass.config_entries.async_update_entry(
-        config_entry, options={CONF_SOURCE_ALIAS: {
-            "1": "Desktop", "3": "Laptop"}}
+        config_entry, options={CONF_SOURCE_ALIAS: {"1": "Desktop", "3": "Laptop"}}
     )
     await _setup(hass, config_entry)
 

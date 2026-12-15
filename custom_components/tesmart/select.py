@@ -58,8 +58,11 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
         """Initialize the entity."""
         super().__init__(coordinator)
         self.entity_description = entity_description
-        self._attr_name = entity_description.name if isinstance(
-            entity_description.name, str) else None
+        self._attr_name = (
+            entity_description.name
+            if isinstance(entity_description.name, str)
+            else None
+        )
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_{entity_description.key}"
         )
@@ -75,8 +78,7 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
     def select_option(self, option: str) -> None:
         """Select an option."""
         if option not in LED_TIMEOUT_OPTIONS:
-            raise HomeAssistantError(
-                f"Unsupported LED timeout option '{option}'.")
+            raise HomeAssistantError(f"Unsupported LED timeout option '{option}'.")
         try:
             self._client.set_led_timeout_seconds(LED_TIMEOUT_OPTIONS[option])
         except TesmartApiClientError as exception:

@@ -1,4 +1,5 @@
 """Constants for TESmart integration."""
+
 from logging import Logger, getLogger
 
 LOGGER: Logger = getLogger(__package__)

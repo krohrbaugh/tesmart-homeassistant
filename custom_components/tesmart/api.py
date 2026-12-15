@@ -1,4 +1,5 @@
 """Synchronous TESmart API client."""
+
 from typing import Any, Final, TypedDict, TypeVar, final
 from collections.abc import Callable
 
@@ -15,9 +16,7 @@ class TesmartApiClientError(Exception):
     """Exception to indicate a general API error."""
 
 
-class TesmartApiClientCommunicationError(
-    TesmartApiClientError
-):
+class TesmartApiClientCommunicationError(TesmartApiClientError):
     """Exception to indicate a communication error."""
 
 
@@ -49,8 +48,8 @@ class TesmartApiClient:
         TesmartApiStateKeys.INPUT_COUNT: 0,
         TesmartApiStateKeys.OUTPUT_COUNT: 0,
         TesmartApiStateKeys.SOURCE_LIST: [],
-        TesmartApiStateKeys.SOURCE_SELECTED: '0',
-        TesmartApiStateKeys.STATE: MediaPlayerState.OFF
+        TesmartApiStateKeys.SOURCE_SELECTED: "0",
+        TesmartApiStateKeys.STATE: MediaPlayerState.OFF,
     }
 
     def __init__(
@@ -69,7 +68,7 @@ class TesmartApiClient:
 
         self._attr_input_count: int = 0
         self._attr_output_count: int = 0
-        self._attr_selected_source: str = '0'
+        self._attr_selected_source: str = "0"
         # Needs to be list[str] to avoid issues with HA frontend
         self._attr_source_list: list[str] = []
 
@@ -81,9 +80,7 @@ class TesmartApiClient:
         if self._attr_input_count != device.input_count:
             # Only recalculate source list when input count changes
             self._attr_input_count = device.input_count
-            self._attr_source_list = list(
-                map(str, range(1, device.input_count + 1))
-            )
+            self._attr_source_list = list(map(str, range(1, device.input_count + 1)))
         self._attr_output_count = device.output_count
         self._attr_selected_source = str(device.selected_source)
 
@@ -105,8 +102,7 @@ class TesmartApiClient:
     def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
         """Configure LED timeout."""
         try:
-            self._device_io(self._device.set_led_timeout_seconds,
-                            led_timeout_seconds)
+            self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
         except ValueError as exception:
             msg = f"Invalid timeout setting '{led_timeout_seconds}'."
             LOGGER.warning(msg)
@@ -114,8 +110,9 @@ class TesmartApiClient:
 
     def set_auto_input_detection(self, enable_auto_input_detection: bool) -> None:
         """Configure auto input detection."""
-        self._device_io(self._device.set_auto_input_detection,
-                        enable_auto_input_detection)
+        self._device_io(
+            self._device.set_auto_input_detection, enable_auto_input_detection
+        )
 
     @property
     def state(self) -> TesmartApiState:
@@ -128,7 +125,7 @@ class TesmartApiClient:
             TesmartApiStateKeys.OUTPUT_COUNT: self.output_count,
             TesmartApiStateKeys.SOURCE_LIST: self.source_list,
             TesmartApiStateKeys.SOURCE_SELECTED: self.selected_source,
-            TesmartApiStateKeys.STATE: MediaPlayerState.ON
+            TesmartApiStateKeys.STATE: MediaPlayerState.ON,
         }
 
     @property
