@@ -25,8 +25,11 @@ jobs:
             python-version: "3.14"
             cache: "pip"
 
-        - name: "Install requirements"
-          run: python3 -m pip install -r requirements.txt
+        - name: "Install common requirements"
+          run: python3 -m pip install --r requirements_common.txt
+
+        - name: "Install dev requirements"
+          run: python3 -m pip install -r requirements_dev.txt
 
         - name: "Run"
           run: python3 -m pytest
