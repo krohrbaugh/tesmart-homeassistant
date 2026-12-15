@@ -5,11 +5,11 @@ from typing import override
 from homeassistant.components.media_player.const import (
     MediaPlayerDeviceClass,
     MediaPlayerEntityFeature,
-    MediaPlayerState
+    MediaPlayerState,
 )
 from homeassistant.components.media_player import (
     MediaPlayerEntity,
-    MediaPlayerEntityDescription
+    MediaPlayerEntityDescription,
 )
 from homeassistant.exceptions import HomeAssistantError
 
@@ -35,8 +35,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
     coordinator = entry.runtime_data
     async_add_devices(
         TesmartMediaPlayer(
-            coordinator=coordinator,
-            entity_description=entity_description
+            coordinator=coordinator, entity_description=entity_description
         )
         for entity_description in ENTITY_DESCRIPTIONS
     )
@@ -45,9 +44,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
 class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     """Representation of a TESmart media switch."""
 
-    _attr_supported_features = (
-        MediaPlayerEntityFeature.SELECT_SOURCE
-    )
+    _attr_supported_features = MediaPlayerEntityFeature.SELECT_SOURCE
     _attr_name = None
 
     def __init__(
@@ -96,9 +93,12 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     def select_source(self, source: str) -> None:
         """Select source by its alias or input number."""
         selected_source_id = next(
-            (source_id for source_id,
-             alias in self._source_alias_map.items() if alias == source),
-            source
+            (
+                source_id
+                for source_id, alias in self._source_alias_map.items()
+                if alias == source
+            ),
+            source,
         )
 
         try:

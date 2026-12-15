@@ -1,4 +1,5 @@
 """Adds config flow for TESmart integration."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,7 +10,12 @@ from collections.abc import Mapping
 import probatio
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT, CONF_SCAN_INTERVAL
+from homeassistant.const import (
+    CONF_NAME,
+    CONF_IP_ADDRESS,
+    CONF_PORT,
+    CONF_SCAN_INTERVAL,
+)
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
@@ -105,14 +111,18 @@ class TesmartOptionsData:
         self,
         scan_interval: Number | None = None,
         source_alias_map: Mapping[str, str] | None = None,
-        source_count: int | None = None
+        source_count: int | None = None,
     ):
         """Initialize and validate input values."""
-        self.scan_interval = probatio.Coerce(int)(
-            scan_interval) if scan_interval is not None else CONF_SCAN_INTERVAL_DEFAULT_SEC
-        self.source_count = source_count if source_count is not None else CONF_SOURCE_COUNT_MAX
-        self.source_alias_map = self._normalize_source_alias_map(
-            source_alias_map)
+        self.scan_interval = (
+            probatio.Coerce(int)(scan_interval)
+            if scan_interval is not None
+            else CONF_SCAN_INTERVAL_DEFAULT_SEC
+        )
+        self.source_count = (
+            source_count if source_count is not None else CONF_SOURCE_COUNT_MAX
+        )
+        self.source_alias_map = self._normalize_source_alias_map(source_alias_map)
 
         self._source_ids = {str(i) for i in range(1, self.source_count + 1)}
         self._validate()
@@ -143,7 +153,9 @@ class TesmartOptionsData:
 
     def _is_scan_interval_valid(self) -> bool:
         return (
-            CONF_SCAN_INTERVAL_MIN_SEC <= self.scan_interval <= CONF_SCAN_INTERVAL_MAX_SEC
+            CONF_SCAN_INTERVAL_MIN_SEC
+            <= self.scan_interval
+            <= CONF_SCAN_INTERVAL_MAX_SEC
         )
 
     def _is_source_alias_map_valid(self) -> bool:
@@ -160,8 +172,7 @@ class TesmartOptionsData:
         return True
 
     def _normalize_source_alias_map(
-        self,
-        source_alias_map: Mapping[str, str] | None
+        self, source_alias_map: Mapping[str, str] | None
     ) -> Mapping[str, str]:
         normalized_map = {}
         if source_alias_map is None:
@@ -204,9 +215,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             )
 
             # Matches entries created before unique IDs existed as well.
-            self._async_abort_entries_match(
-                {CONF_IP_ADDRESS: config_data.ip_address}
-            )
+            self._async_abort_entries_match({CONF_IP_ADDRESS: config_data.ip_address})
 
             try:
                 await self._test_connection(config_data)
@@ -236,7 +245,8 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         client = TesmartApiClient(
             name=config_data.name,
             ip_address=config_data.ip_address,
-            port=config_data.port)
+            port=config_data.port,
+        )
         return await self.hass.async_add_executor_job(self._api_connect, client)
 
     def _api_connect(self, client: TesmartApiClient) -> bool:
@@ -259,20 +269,16 @@ class TesmartOptionsFlow(config_entries.OptionsFlow):
             options_data = TesmartOptionsData(
                 scan_interval=user_input.get(CONF_SCAN_INTERVAL),
                 source_alias_map=user_input.get(CONF_SOURCE_ALIAS),
-                source_count=source_count
+                source_count=source_count,
             )
             if options_data.is_valid():
-                return self.async_create_entry(
-                    data=options_data.to_mapping()
-                )
+                return self.async_create_entry(data=options_data.to_mapping())
             errors = options_data.errors()
 
         return self.async_show_form(
             step_id="init",
             data_schema=self.build_schema(
-                OPTIONS_SCHEMA,
-                self.config_entry.options,
-                source_count
+                OPTIONS_SCHEMA, self.config_entry.options, source_count
             ),
             errors=errors,
         )
@@ -281,44 +287,43 @@ class TesmartOptionsFlow(config_entries.OptionsFlow):
         self,
         data_schema: probatio.Schema,
         suggested_values: Mapping[str, Any],
-        source_count: int
+        source_count: int,
     ) -> probatio.Schema:
         """Make a copy of the schema, populated with suggested values.
 
         Dynamically generates the source alias field section, since those are
         device-specific.
         """
-        suggested_vals: Mapping[str,
-                                Any] = suggested_values if suggested_values is not None else {}
-        source_alias_map: Mapping[str, str] = suggested_vals.get(
-            CONF_SOURCE_ALIAS, {})
+        suggested_vals: Mapping[str, Any] = (
+            suggested_values if suggested_values is not None else {}
+        )
+        source_alias_map: Mapping[str, str] = suggested_vals.get(CONF_SOURCE_ALIAS, {})
         source_alias_fields: Mapping[Any, Any] = {}
         for source_id in range(1, source_count + 1):
             alias_key = str(source_id)
             suggested_value = source_alias_map.get(alias_key)
             source_alias_fields[
-                probatio.Optional(alias_key, description={
-                                  "suggested_value": suggested_value})
+                probatio.Optional(
+                    alias_key, description={"suggested_value": suggested_value}
+                )
             ] = selector.TextSelector()
 
         source_alias_schema = probatio.Schema(
             {
-                probatio.Optional(
-                    CONF_SOURCE_ALIAS
-                ): section(
+                probatio.Optional(CONF_SOURCE_ALIAS): section(
                     probatio.Schema(source_alias_fields)
                 )
             }
         )
 
-        schema_copy = self.add_suggested_values_to_schema(
-            data_schema, suggested_values)
+        schema_copy = self.add_suggested_values_to_schema(data_schema, suggested_values)
         return schema_copy.extend(source_alias_schema)
 
     def _source_count(self) -> int:
         source_count: int = 0
         coordinator: TesmartDataUpdateCoordinator | None = getattr(
-            self.config_entry, "runtime_data")
+            self.config_entry, "runtime_data"
+        )
         if coordinator is not None:
             source_count = getattr(coordinator.client, "input_count", 0)
         return source_count if source_count > 0 else CONF_SOURCE_COUNT_MAX

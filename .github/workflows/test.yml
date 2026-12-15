@@ -26,12 +26,12 @@ jobs:
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt
-            requirements_lint.txt
+            requirements_dev.txt
 
       - name: Install requirements
         run: |
           python3 -m pip install -r requirements_common.txt
-          python3 -m pip install -r requirements_lint.txt
+          python3 -m pip install -r requirements_dev.txt
 
       - name: "Run"
         run: python3 -m pytest

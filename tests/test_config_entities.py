@@ -1,4 +1,5 @@
 """Tests for the buzzer, auto-detect and LED timeout entities."""
+
 from __future__ import annotations
 
 import pytest
