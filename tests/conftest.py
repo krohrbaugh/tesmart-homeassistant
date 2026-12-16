@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from teeheesmart.media_switch import MediaSwitch
 
 from custom_components.tesmart.const import DOMAIN
@@ -15,9 +15,6 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
     from homeassistant.core import HomeAssistant
-
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 
 @dataclass
