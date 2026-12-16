@@ -1,33 +1,45 @@
 """Tests for the options flow: polling interval and source names."""
 
-from __future__ import annotations
-
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 from homeassistant.components.media_player.const import (
     ATTR_INPUT_SOURCE,
-    DOMAIN as MEDIA_PLAYER_DOMAIN,
     SERVICE_SELECT_SOURCE,
 )
+from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID, CONF_SCAN_INTERVAL
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.tesmart.const import (
-    CONF_SOURCE_ALIAS,
     CONF_SCAN_INTERVAL_DEFAULT_SEC,
+    CONF_SOURCE_ALIAS,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from .conftest import FakeMediaSwitch
+
 
 ENTITY_ID = "media_player.desk_kvm"
 
+pytestmark = pytest.mark.usefixtures(
+    "enable_custom_integrations", "mock_get_media_switch"
+)
 
-async def _setup(hass, config_entry):
+
+async def _setup(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
 
-async def test_default_scan_interval(hass, config_entry, mock_get_media_switch):
+async def test_default_scan_interval(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
     """Without options the coordinator polls at the default interval."""
     await _setup(hass, config_entry)
 
@@ -37,15 +49,20 @@ async def test_default_scan_interval(hass, config_entry, mock_get_media_switch):
 
 
 async def test_options_flow_saves_names_and_interval(
-    hass, config_entry, mock_get_media_switch
-):
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
     """Options store named inputs only, and reload with the new interval."""
+    expected_scan_interval: int = 10
+    expected_source_alias_map = {
+        "1": "Desktop",
+        "3": "Laptop",
+    }
+
     await _setup(hass, config_entry)
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
-    assert result["type"] is FlowResultType.FORM
-    # One field per input reported by the four-input fake, plus the interval
-    # assert len(result["data_schema"].schema) == 2
+
+    assert result.get("type") == FlowResultType.FORM
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
@@ -59,9 +76,9 @@ async def test_options_flow_saves_names_and_interval(
     )
     await hass.async_block_till_done()
 
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert config_entry.options[CONF_SCAN_INTERVAL] == 10
-    assert config_entry.options[CONF_SOURCE_ALIAS] == {"1": "Desktop", "3": "Laptop"}
+    assert result.get("type") == FlowResultType.CREATE_ENTRY
+    assert config_entry.options[CONF_SCAN_INTERVAL] == expected_scan_interval
+    assert config_entry.options[CONF_SOURCE_ALIAS] == expected_source_alias_map
     assert config_entry.runtime_data.update_interval == timedelta(seconds=10)
 
 
@@ -74,8 +91,8 @@ async def test_options_flow_saves_names_and_interval(
     ],
 )
 async def test_options_flow_rejects_ambiguous_names(
-    hass, config_entry, mock_get_media_switch, names
-):
+    hass: HomeAssistant, config_entry: MockConfigEntry, names: dict[str, str]
+) -> None:
     """A name may not repeat another name or another input's number."""
     await _setup(hass, config_entry)
 
@@ -84,11 +101,14 @@ async def test_options_flow_rejects_ambiguous_names(
         result["flow_id"], {CONF_SCAN_INTERVAL: 30, CONF_SOURCE_ALIAS: names}
     )
 
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_SOURCE_ALIAS: CONF_SOURCE_ALIAS}
+    assert result.get("type") == FlowResultType.FORM
+    result_errors = result.get("errors")
+    assert result_errors == {CONF_SOURCE_ALIAS: CONF_SOURCE_ALIAS}
 
 
-async def test_named_sources(hass, config_entry, fake_switch, mock_get_media_switch):
+async def test_named_sources(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
     """Named inputs show their names; selecting by name or number both work."""
     hass.config_entries.async_update_entry(
         config_entry, options={CONF_SOURCE_ALIAS: {"1": "Desktop", "3": "Laptop"}}
@@ -96,6 +116,7 @@ async def test_named_sources(hass, config_entry, fake_switch, mock_get_media_swi
     await _setup(hass, config_entry)
 
     state = hass.states.get(ENTITY_ID)
+    assert state is not None
     assert state.attributes["source"] == "Desktop"
     assert state.attributes["source_list"] == ["Desktop", "2", "Laptop", "4"]
 
@@ -109,7 +130,9 @@ async def test_named_sources(hass, config_entry, fake_switch, mock_get_media_swi
         assert fake_switch.calls[-1] == ("select_source", expected)
 
 
-async def test_unknown_source_raises(hass, config_entry, mock_get_media_switch):
+async def test_unknown_source_raises(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
     """An unknown source name raises instead of failing silently."""
     await _setup(hass, config_entry)
 

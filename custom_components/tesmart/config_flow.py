@@ -1,18 +1,13 @@
 """Adds config flow for TESmart integration."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
-from numbers import Number
-from typing import Any
-from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 import probatio
-
 from homeassistant import config_entries
 from homeassistant.const import (
-    CONF_NAME,
     CONF_IP_ADDRESS,
+    CONF_NAME,
     CONF_PORT,
     CONF_SCAN_INTERVAL,
 )
@@ -25,7 +20,6 @@ from .api import (
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
 )
-from .coordinator import TesmartDataUpdateCoordinator
 from .const import (
     CONF_SCAN_INTERVAL_DEFAULT_SEC,
     CONF_SCAN_INTERVAL_MAX_SEC,
@@ -36,6 +30,13 @@ from .const import (
     DOMAIN,
     LOGGER,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from numbers import Number
+
+    from .coordinator import TesmartDataUpdateCoordinator
+
 
 CONFIG_SCHEMA = probatio.Schema(
     {
@@ -80,7 +81,7 @@ class TesmartConfigData:
     ip_address: str
     port: int | None
 
-    def __init__(self, name: str, ip_address: str, port: Number | None):
+    def __init__(self, name: str, ip_address: str, port: Number | None) -> None:
         """Initialize and validate input values."""
         self.name = name
         self.ip_address = ip_address.strip()
@@ -112,7 +113,7 @@ class TesmartOptionsData:
         scan_interval: Number | None = None,
         source_alias_map: Mapping[str, str] | None = None,
         source_count: int | None = None,
-    ):
+    ) -> None:
         """Initialize and validate input values."""
         self.scan_interval = (
             probatio.Coerce(int)(scan_interval)
@@ -143,7 +144,7 @@ class TesmartOptionsData:
         """Return a list of error keys for invalid options."""
         return self._errors
 
-    def _validate(self):
+    def _validate(self) -> None:
         self._errors = {}
         if not self._is_scan_interval_valid():
             self._errors[CONF_SCAN_INTERVAL] = CONF_SCAN_INTERVAL
@@ -195,7 +196,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
+        _config_entry: config_entries.ConfigEntry,
     ) -> TesmartOptionsFlow:
         """Return the options flow."""
         return TesmartOptionsFlow()
@@ -289,7 +290,8 @@ class TesmartOptionsFlow(config_entries.OptionsFlow):
         suggested_values: Mapping[str, Any],
         source_count: int,
     ) -> probatio.Schema:
-        """Make a copy of the schema, populated with suggested values.
+        """
+        Make a copy of the schema, populated with suggested values.
 
         Dynamically generates the source alias field section, since those are
         device-specific.
@@ -321,8 +323,8 @@ class TesmartOptionsFlow(config_entries.OptionsFlow):
 
     def _source_count(self) -> int:
         source_count: int = 0
-        coordinator: TesmartDataUpdateCoordinator | None = getattr(
-            self.config_entry, "runtime_data"
+        coordinator: TesmartDataUpdateCoordinator | None = (
+            self.config_entry.runtime_data
         )
         if coordinator is not None:
             source_count = getattr(coordinator.client, "input_count", 0)

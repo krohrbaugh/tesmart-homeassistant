@@ -1,14 +1,14 @@
 """Tests for the buzzer, auto-detect and LED timeout entities."""
 
-from __future__ import annotations
+from typing import TYPE_CHECKING
 
 import pytest
 from homeassistant.components.select import (
     ATTR_OPTION,
-    DOMAIN as SELECT_DOMAIN,
     SERVICE_SELECT_OPTION,
 )
-from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
+from homeassistant.components.select.const import DOMAIN as SELECT_DOMAIN
+from homeassistant.components.switch.const import DOMAIN as SWITCH_DOMAIN
 from homeassistant.const import (
     ATTR_ASSUMED_STATE,
     ATTR_ENTITY_ID,
@@ -22,31 +22,45 @@ from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import mock_restore_cache
 
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from .conftest import FakeMediaSwitch
+
+
 BUZZER = "switch.desk_kvm_buzzer_enabled"
 AUTO_DETECT = "switch.desk_kvm_auto_input_detection"
 LED_TIMEOUT = "select.desk_kvm_led_timeout"
 
+pytestmark = pytest.mark.usefixtures(
+    "enable_custom_integrations", "mock_get_media_switch"
+)
 
-async def _setup(hass, config_entry):
+
+async def _setup(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
 
 async def test_initial_state_is_unknown_and_assumed(
-    hass, config_entry, mock_get_media_switch
-):
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
     """With nothing sent yet, the state is unknown rather than a guess."""
     await _setup(hass, config_entry)
 
     for entity_id in (BUZZER, AUTO_DETECT, LED_TIMEOUT):
         state = hass.states.get(entity_id)
+        assert state is not None
         assert state.state == STATE_UNKNOWN
         assert state.attributes[ATTR_ASSUMED_STATE] is True
 
 
 async def test_switches_send_and_report(
-    hass, config_entry, fake_switch, mock_get_media_switch
-):
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
     """Switches send the right command and report the value sent."""
     await _setup(hass, config_entry)
 
@@ -59,13 +73,21 @@ async def test_switches_send_and_report(
 
     assert ("set_buzzer_muting", True) in fake_switch.calls
     assert ("set_auto_input_detection", True) in fake_switch.calls
-    assert hass.states.get(BUZZER).state == STATE_OFF
-    assert hass.states.get(AUTO_DETECT).state == STATE_ON
+
+    buzzer_state = hass.states.get(BUZZER)
+    assert buzzer_state is not None
+    assert buzzer_state.state == STATE_OFF
+
+    auto_detect_state = hass.states.get(AUTO_DETECT)
+    assert auto_detect_state is not None
+    assert auto_detect_state.state == STATE_ON
 
 
 async def test_select_sends_and_reports(
-    hass, config_entry, fake_switch, mock_get_media_switch
-):
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
     """The LED timeout select sends seconds and reports the chosen option."""
     await _setup(hass, config_entry)
 
@@ -77,10 +99,16 @@ async def test_select_sends_and_reports(
     )
 
     assert ("set_led_timeout_seconds", 10) in fake_switch.calls
-    assert hass.states.get(LED_TIMEOUT).state == "10s"
+    led_timeout_state = hass.states.get(LED_TIMEOUT)
+    assert led_timeout_state is not None
+    assert led_timeout_state.state == "10s"
 
 
-async def test_state_is_restored(hass, config_entry, mock_get_media_switch):
+@pytest.mark.usefixtures("fake_switch")
+async def test_state_is_restored(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+) -> None:
     """The last value sent survives a restart."""
     mock_restore_cache(
         hass,
@@ -92,14 +120,22 @@ async def test_state_is_restored(hass, config_entry, mock_get_media_switch):
     )
     await _setup(hass, config_entry)
 
-    assert hass.states.get(BUZZER).state == STATE_OFF
-    assert hass.states.get(AUTO_DETECT).state == STATE_ON
-    assert hass.states.get(LED_TIMEOUT).state == "30s"
+    buzzer_state = hass.states.get(BUZZER)
+    assert buzzer_state is not None
+    assert buzzer_state.state == STATE_OFF
+    auto_detect_state = hass.states.get(AUTO_DETECT)
+    assert auto_detect_state is not None
+    assert auto_detect_state.state == STATE_ON
+    led_timeout_state = hass.states.get(LED_TIMEOUT)
+    assert led_timeout_state is not None
+    assert led_timeout_state.state == "30s"
 
 
 async def test_device_error_raises_and_keeps_state(
-    hass, config_entry, fake_switch, mock_get_media_switch
-):
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
     """A failed command raises HomeAssistantError and leaves the state alone."""
     await _setup(hass, config_entry)
     fake_switch.offline = True
@@ -109,4 +145,6 @@ async def test_device_error_raises_and_keeps_state(
             SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: BUZZER}, blocking=True
         )
 
-    assert hass.states.get(BUZZER).state == STATE_UNKNOWN
+    buzzer_state = hass.states.get(BUZZER)
+    assert buzzer_state is not None
+    assert buzzer_state.state == STATE_UNKNOWN

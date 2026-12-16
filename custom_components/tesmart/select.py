@@ -1,15 +1,24 @@
 """Select platform entity implementation."""
 
-from typing import cast
+from typing import TYPE_CHECKING
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .api import TesmartApiClient, TesmartApiClientError
-from .coordinator import TesmartDataUpdateCoordinator
+from .api import TesmartApiClientError
 from .entity import TesmartEntity
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity_platform import (
+        AddConfigEntryEntitiesCallback,
+    )
+
+    from .config_entry import TesmartConfigEntry
+    from .coordinator import TesmartDataUpdateCoordinator
+
 
 LED_TIMEOUT_OPTIONS = {
     "Off": 0,
@@ -28,10 +37,14 @@ SELECTORS = (
 )
 
 
-async def async_setup_entry(hass, entry, async_add_devices):
+async def async_setup_entry(
+    _hass: HomeAssistant,
+    config_entry: TesmartConfigEntry,
+    async_add_entity: AddConfigEntryEntitiesCallback,
+) -> None:
     """Set up devices based on config entry."""
-    coordinator = entry.runtime_data
-    async_add_devices(
+    coordinator = config_entry.runtime_data
+    async_add_entity(
         TesmartSelectEntity(
             coordinator=coordinator, entity_description=entity_description
         )
@@ -40,7 +53,8 @@ async def async_setup_entry(hass, entry, async_add_devices):
 
 
 class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
-    """Representation of a TESmart media switch configuration select.
+    """
+    Representation of a TESmart media switch configuration select.
 
     The Hex protocol has no command to read this setting back, so the entity
     reports the last value it sent (restored across restarts) and marks its
@@ -78,18 +92,16 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
     def select_option(self, option: str) -> None:
         """Select an option."""
         if option not in LED_TIMEOUT_OPTIONS:
-            raise HomeAssistantError(f"Unsupported LED timeout option '{option}'.")
+            error_message = f"Unsupported LED timeout option '{option}'."
+            raise HomeAssistantError(error_message)
         try:
             self._client.set_led_timeout_seconds(LED_TIMEOUT_OPTIONS[option])
         except TesmartApiClientError as exception:
-            raise HomeAssistantError(str(exception)) from exception
+            error_message = str(exception)
+            raise HomeAssistantError(error_message) from exception
         self._attr_current_option = option
 
     async def async_select_option(self, option: str) -> None:
         """Asynchronously select an option."""
         await self.hass.async_add_executor_job(self.select_option, option)
         self.async_write_ha_state()
-
-    @property
-    def _client(self) -> TesmartApiClient:
-        return cast(TesmartDataUpdateCoordinator, self.coordinator).client

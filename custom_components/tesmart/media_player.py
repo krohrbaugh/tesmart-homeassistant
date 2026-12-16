@@ -1,25 +1,34 @@
 """Media Player platform entity implementation."""
 
-from typing import override
+from typing import TYPE_CHECKING, Any, override
 
+from homeassistant.components.media_player import (
+    MediaPlayerEntity,
+    MediaPlayerEntityDescription,
+)
 from homeassistant.components.media_player.const import (
     MediaPlayerDeviceClass,
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
-from homeassistant.components.media_player import (
-    MediaPlayerEntity,
-    MediaPlayerEntityDescription,
-)
 from homeassistant.exceptions import HomeAssistantError
 
+from .api import TesmartApiClientError, TesmartApiStateKeys
 from .const import (
     CONF_SOURCE_ALIAS,
     DOMAIN,
 )
-from .api import TesmartApiClient, TesmartApiClientError, TesmartApiStateKeys
-from .coordinator import TesmartDataUpdateCoordinator
 from .entity import TesmartEntity
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity_platform import (
+        AddConfigEntryEntitiesCallback,
+    )
+
+    from .config_entry import TesmartConfigEntry
+    from .coordinator import TesmartDataUpdateCoordinator
+
 
 ENTITY_DESCRIPTIONS = (
     MediaPlayerEntityDescription(
@@ -30,10 +39,14 @@ ENTITY_DESCRIPTIONS = (
 )
 
 
-async def async_setup_entry(hass, entry, async_add_devices):
+async def async_setup_entry(
+    _hass: HomeAssistant,
+    config_entry: TesmartConfigEntry,
+    async_add_entity: AddConfigEntryEntitiesCallback,
+) -> None:
     """Set up devices based on config entry."""
-    coordinator = entry.runtime_data
-    async_add_devices(
+    coordinator = config_entry.runtime_data
+    async_add_entity(
         TesmartMediaPlayer(
             coordinator=coordinator, entity_description=entity_description
         )
@@ -104,16 +117,13 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         try:
             self._client.select_source(selected_source_id)
         except TesmartApiClientError as exception:
-            raise HomeAssistantError(str(exception)) from exception
+            error_message = str(exception)
+            raise HomeAssistantError(error_message) from exception
 
     async def async_select_source(self, source: str) -> None:
         """Select input source."""
         await self.hass.async_add_executor_job(self.select_source, source)
         self.coordinator.async_set_updated_data(self._client.state)
-
-    @property
-    def _client(self) -> TesmartApiClient:
-        return self.coordinator.client
 
     @property
     def _source_alias_map(self) -> dict[str, str]:
@@ -122,5 +132,5 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         options = config_entry.options if config_entry is not None else {}
         return options.get(CONF_SOURCE_ALIAS, {})
 
-    def _prop(self, key: str):
+    def _prop(self, key: str) -> Any | None:
         return self.coordinator.data.get(key)

@@ -1,43 +1,37 @@
 """Shared fixtures for TESmart integration tests."""
 
-from __future__ import annotations
-
-from collections.abc import Generator
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, override
 from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from teeheesmart.media_switch import MediaSwitch
 
 from custom_components.tesmart.const import DOMAIN
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from homeassistant.core import HomeAssistant
+
 
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Allow Home Assistant to load the custom integration."""
-    return
-
-
-class FakeMediaSwitch:
+@dataclass
+class FakeMediaSwitch(MediaSwitch):
     """Stand-in for `teeheesmart.MediaSwitch` that records every command."""
 
-    def __init__(self, input_count: int = 4) -> None:
-        """Initialize the fake device."""
-        self.input_count = input_count
-        self.output_count = 1
-        self.selected_source = 1
-        self.offline = False
+    input_count: int = 4
+    output_count: int = 1
+    selected_source: int = 1
+    offline: bool = False
+
+    def __init__(self) -> None:
+        """Initialize the fake switch."""
         self.calls: list[tuple[str, object]] = []
-
-    def _io(self) -> None:
-        if self.offline:
-            raise ConnectionRefusedError("Connection refused")
-
-    def update(self) -> None:
-        """Query the selected input."""
-        self._io()
 
     def select_source(self, source: int) -> None:
         """Select an input."""
@@ -45,6 +39,7 @@ class FakeMediaSwitch:
         self.calls.append(("select_source", source))
         self.selected_source = source
 
+    @override
     def set_buzzer_muting(self, mute_buzzer: bool) -> None:
         """Mute or unmute the buzzer."""
         self._io()
@@ -55,10 +50,19 @@ class FakeMediaSwitch:
         self._io()
         self.calls.append(("set_led_timeout_seconds", seconds))
 
+    @override
     def set_auto_input_detection(self, enabled: bool) -> None:
         """Enable or disable input auto-detection."""
         self._io()
         self.calls.append(("set_auto_input_detection", enabled))
+
+    def update(self) -> None:
+        """Refresh device state."""
+        self._io()
+
+    def _io(self) -> None:
+        if self.offline:
+            raise ConnectionRefusedError
 
 
 @pytest.fixture
@@ -77,7 +81,7 @@ def mock_get_media_switch(fake_switch: FakeMediaSwitch) -> Generator[MagicMock]:
 
 
 @pytest.fixture
-def config_entry(hass) -> MockConfigEntry:
+def config_entry(hass: HomeAssistant) -> MockConfigEntry:
     """Return a config entry for a switch at 10.0.0.5."""
     entry = MockConfigEntry(
         domain=DOMAIN,

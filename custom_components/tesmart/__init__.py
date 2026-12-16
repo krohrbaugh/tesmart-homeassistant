@@ -1,25 +1,28 @@
-"""Custom integration for TESmart media switches with Home Assistant.
+"""
+Custom integration for TESmart media switches with Home Assistant.
 
 For more details about this integration, please refer to
 https://github.com/krohrbaugh/tesmart-homeassistant
 """
 
-from __future__ import annotations
+from typing import TYPE_CHECKING
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_NAME, CONF_IP_ADDRESS, CONF_PORT, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT, Platform
 
 from .api import TesmartApiClient
 from .coordinator import TesmartDataUpdateCoordinator
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+    from .config_entry import TesmartConfigEntry
+
 
 PLATFORMS: list[Platform] = [
     Platform.MEDIA_PLAYER,
     Platform.SELECT,
     Platform.SWITCH,
 ]
-
-type TesmartConfigEntry = ConfigEntry[TesmartDataUpdateCoordinator]
 
 
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
