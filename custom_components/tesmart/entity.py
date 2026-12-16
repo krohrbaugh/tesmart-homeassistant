@@ -1,10 +1,15 @@
 """Base entity class."""
 
+from typing import TYPE_CHECKING
+
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, NAME
 from .coordinator import TesmartDataUpdateCoordinator
+
+if TYPE_CHECKING:
+    from .api import TesmartApiClient
 
 
 class TesmartEntity(CoordinatorEntity[TesmartDataUpdateCoordinator]):
@@ -24,3 +29,7 @@ class TesmartEntity(CoordinatorEntity[TesmartDataUpdateCoordinator]):
             model=model,
             name=coordinator.client.name,
         )
+
+    @property
+    def _client(self) -> TesmartApiClient:
+        return self.coordinator.client

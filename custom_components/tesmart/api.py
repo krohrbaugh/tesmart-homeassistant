@@ -1,13 +1,23 @@
 """Synchronous TESmart API client."""
 
-from typing import Any, Final, TypedDict, TypeVar, final
-from collections.abc import Callable
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Final,
+    TypedDict,
+    TypeVar,
+    final,
+)
 
 from homeassistant.components.media_player.const import MediaPlayerState
-
-from teeheesmart import get_media_switch, MediaSwitch
+from teeheesmart import MediaSwitch, get_media_switch
 
 from .const import LOGGER
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 
 _T = TypeVar("_T")
 
@@ -44,7 +54,7 @@ class TesmartApiState(TypedDict):
 class TesmartApiClient:
     """Wraps synchronous teeheesmart client."""
 
-    _DEFAULT_STATE: TesmartApiState = {
+    _DEFAULT_STATE: ClassVar[TesmartApiState] = {
         TesmartApiStateKeys.INPUT_COUNT: 0,
         TesmartApiStateKeys.OUTPUT_COUNT: 0,
         TesmartApiStateKeys.SOURCE_LIST: [],
@@ -95,9 +105,9 @@ class TesmartApiClient:
             LOGGER.warning(msg)
             raise TesmartApiClientError(msg) from exception
 
-    def set_buzzer_muting(self, mute_buzzer: bool) -> None:
+    def set_buzzer_muting(self, *, is_muted: bool) -> None:
         """Configure button muting."""
-        self._device_io(self._device.set_buzzer_muting, mute_buzzer)
+        self._device_io(self._device.set_buzzer_muting, is_muted)
 
     def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
         """Configure LED timeout."""
@@ -108,11 +118,9 @@ class TesmartApiClient:
             LOGGER.warning(msg)
             raise TesmartApiClientError(msg) from exception
 
-    def set_auto_input_detection(self, enable_auto_input_detection: bool) -> None:
+    def set_auto_input_detection(self, *, enable_detection: bool) -> None:
         """Configure auto input detection."""
-        self._device_io(
-            self._device.set_auto_input_detection, enable_auto_input_detection
-        )
+        self._device_io(self._device.set_auto_input_detection, enable_detection)
 
     @property
     def state(self) -> TesmartApiState:
@@ -181,14 +189,16 @@ class TesmartApiClient:
             result = target(*args)
         except OSError as exception:
             # Timeouts, refused connections, unreachable hosts, and DNS failures
-            raise TesmartApiClientCommunicationError(
-                f"Failed connecting to device '{self._name}' at {self._device_url}:"
-                f" {exception}"
-            ) from exception
+            error_message = (
+                f"Failed connecting to device '{self._name}' at"
+                f"{self._device_url}: {exception}"
+            )
+            raise TesmartApiClientCommunicationError(error_message) from exception
         except Exception as exception:
-            raise TesmartApiClientError(
-                f"Unknown error connecting to device '{self._name}' at {self._device_url}: "
-                f" {exception}"
-            ) from exception
+            error_message = (
+                f"Unknown error connecting to device '{self._name}' at"
+                f" {self._device_url}: {exception}"
+            )
+            raise TesmartApiClientError(error_message) from exception
 
         return result

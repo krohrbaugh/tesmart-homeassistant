@@ -1,15 +1,23 @@
 """Switch platform entity implementation."""
 
-from typing import cast
+from typing import TYPE_CHECKING
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import STATE_OFF, STATE_ON, EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .api import TesmartApiClient, TesmartApiClientError
-from .coordinator import TesmartDataUpdateCoordinator
+from .api import TesmartApiClientError
 from .entity import TesmartEntity
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.entity_platform import (
+        AddConfigEntryEntitiesCallback,
+    )
+
+    from .config_entry import TesmartConfigEntry
+    from .coordinator import TesmartDataUpdateCoordinator
 
 SWITCHES = (
     SwitchEntityDescription(
@@ -27,10 +35,14 @@ SWITCHES = (
 )
 
 
-async def async_setup_entry(hass, entry, async_add_devices):
+async def async_setup_entry(
+    _hass: HomeAssistant,
+    entry: TesmartConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
     """Set up devices based on config entry."""
     coordinator = entry.runtime_data
-    async_add_devices(
+    async_add_entities(
         TesmartSwitchEntity(
             coordinator=coordinator, entity_description=entity_description
         )
@@ -39,7 +51,8 @@ async def async_setup_entry(hass, entry, async_add_devices):
 
 
 class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
-    """Representation of a TESmart media switch configuration switch.
+    """
+    Representation of a TESmart media switch configuration switch.
 
     The Hex protocol has no command to read these settings back, so the entity
     reports the last value it sent (restored across restarts) and marks its
@@ -74,35 +87,33 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
         if last_state is not None and last_state.state in (STATE_ON, STATE_OFF):
             self._attr_is_on = last_state.state == STATE_ON
 
-    def turn_on(self, **kwargs) -> None:
+    def turn_on(self) -> None:
         """Turn the switch on."""
-        self._set(True)
+        self._set(is_on=True)
 
-    def turn_off(self, **kwargs) -> None:
+    def turn_off(self) -> None:
         """Turn the switch off."""
-        self._set(False)
+        self._set(is_on=False)
 
-    async def async_turn_on(self, **kwargs) -> None:
+    async def async_turn_on(self) -> None:
         """Asynchronously turn the switch on."""
         await self.hass.async_add_executor_job(self.turn_on)
         self.async_write_ha_state()
 
-    async def async_turn_off(self, **kwargs) -> None:
+    async def async_turn_off(self) -> None:
         """Asynchronously turn the switch off."""
         await self.hass.async_add_executor_job(self.turn_off)
         self.async_write_ha_state()
 
-    def _set(self, enabled: bool) -> None:
+    def _set(self, *, is_on: bool) -> None:
         try:
             match self.entity_description.key:
+                # Switch defined as `Buzzer Enabled`, so turning it on UNmutes buzzer
                 case "buzzer_enabled":
-                    self._client.set_buzzer_muting(not enabled)
+                    self._client.set_buzzer_muting(is_muted=(not is_on))
                 case "auto_input_detection":
-                    self._client.set_auto_input_detection(enabled)
+                    self._client.set_auto_input_detection(enable_detection=is_on)
         except TesmartApiClientError as exception:
-            raise HomeAssistantError(str(exception)) from exception
-        self._attr_is_on = enabled
-
-    @property
-    def _client(self) -> TesmartApiClient:
-        return cast(TesmartDataUpdateCoordinator, self.coordinator).client
+            error_message = str(exception)
+            raise HomeAssistantError(error_message) from exception
+        self._attr_is_on = is_on

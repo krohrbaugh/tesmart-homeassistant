@@ -1,26 +1,42 @@
 """Tests for setup, unload and the media player."""
 
-from __future__ import annotations
+from typing import TYPE_CHECKING
 
-from homeassistant.components.media_player import (
+import pytest
+from homeassistant.components.media_player.const import (
     ATTR_INPUT_SOURCE,
-    DOMAIN as MEDIA_PLAYER_DOMAIN,
     SERVICE_SELECT_SOURCE,
 )
+from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON, STATE_UNAVAILABLE
+
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
+
+    from homeassistant.core import HomeAssistant
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from .conftest import FakeMediaSwitch
 
 
 ENTITY_ID = "media_player.desk_kvm"
 
+pytestmark = pytest.mark.usefixtures(
+    "enable_custom_integrations", "mock_get_media_switch"
+)
 
-async def test_setup_and_unload(hass, config_entry, mock_get_media_switch):
+
+async def test_setup_and_unload(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
     """The entry loads, exposes the media player and unloads cleanly."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.LOADED
     state = hass.states.get(ENTITY_ID)
+    assert state is not None
     assert state.state == STATE_ON
     assert state.attributes["source"] == "1"
     assert state.attributes["source_list"] == ["1", "2", "3", "4"]
@@ -30,7 +46,11 @@ async def test_setup_and_unload(hass, config_entry, mock_get_media_switch):
     assert config_entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_setup_retries_when_offline(hass, config_entry, mock_get_media_switch):
+async def test_setup_retries_when_offline(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
     """An unreachable device puts the entry into setup retry."""
     mock_get_media_switch.side_effect = ConnectionRefusedError("refused")
     await hass.config_entries.async_setup(config_entry.entry_id)
@@ -39,7 +59,9 @@ async def test_setup_retries_when_offline(hass, config_entry, mock_get_media_swi
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_select_source(hass, config_entry, fake_switch, mock_get_media_switch):
+async def test_select_source(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
     """Selecting a source sends it to the device and updates the state."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -53,12 +75,16 @@ async def test_select_source(hass, config_entry, fake_switch, mock_get_media_swi
     await hass.async_block_till_done()
 
     assert ("select_source", 3) in fake_switch.calls
-    assert hass.states.get(ENTITY_ID).attributes["source"] == "3"
+    entity_state = hass.states.get(ENTITY_ID)
+    assert entity_state is not None
+    assert entity_state.attributes["source"] == "3"
 
 
+@pytest.mark.usefixtures("fake_switch")
 async def test_back_to_back_source_changes(
-    hass, config_entry, fake_switch, mock_get_media_switch
-):
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+) -> None:
     """Each change shows right away, even inside the refresh debounce window."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -71,12 +97,18 @@ async def test_back_to_back_source_changes(
             blocking=True,
         )
         await hass.async_block_till_done()
-        assert hass.states.get(ENTITY_ID).attributes["source"] == source
+
+        entity_state = hass.states.get(ENTITY_ID)
+        assert entity_state is not None
+        assert entity_state.attributes["source"] == source
 
 
 async def test_device_is_reused_after_errors(
-    hass, config_entry, fake_switch, mock_get_media_switch
-):
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+    mock_get_media_switch: MagicMock,
+) -> None:
     """A failed poll should not rebuild the device."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -85,11 +117,17 @@ async def test_device_is_reused_after_errors(
     fake_switch.offline = True
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
+
+    entity_state = hass.states.get(ENTITY_ID)
+    assert entity_state is not None
+    assert entity_state.state == STATE_UNAVAILABLE
 
     fake_switch.offline = False
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY_ID).state == STATE_ON
+
+    entity_state = hass.states.get(ENTITY_ID)
+    assert entity_state is not None
+    assert entity_state.state == STATE_ON
 
     mock_get_media_switch.assert_called_once()

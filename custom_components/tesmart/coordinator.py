@@ -1,23 +1,24 @@
 """DataUpdateCoordinator for TESmart integration."""
 
-from __future__ import annotations
-
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
 
 from .api import (
-    TesmartApiState,
     TesmartApiClient,
     TesmartApiClientError,
+    TesmartApiState,
 )
 from .const import CONF_SCAN_INTERVAL_DEFAULT_SEC, DOMAIN, LOGGER
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
 
 
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
