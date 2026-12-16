@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices"
+  ],
+  "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboard": {
+    "osvVulnerabilitySummary": "all"
+  },
+  "pre-commit": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the minimum Home Assistant version declared in hacs.json",
+      "managerFilePatterns": ["/^hacs\\.json$/"],
+      "matchStrings": ["\"homeassistant\":\\s*\"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "homeassistant",
+      "datasourceTemplate": "pypi"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "pytest-homeassistant pins an exact Home Assistant version, so it, homeassistant and the hacs.json minimum must be upgraded together",
+      "matchPackageNames": ["homeassistant", "pytest-homeassistant"],
+      "groupName": "Home Assistant"
+    }
+  ]
+}
