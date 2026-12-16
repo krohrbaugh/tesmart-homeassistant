@@ -18,9 +18,7 @@ if TYPE_CHECKING:
 
 USER_INPUT = {CONF_NAME: "Desk KVM", CONF_IP_ADDRESS: " 10.0.0.5 ", CONF_PORT: 5000.0}
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "mock_get_media_switch"
-)
+pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
 
 async def test_user_flow_creates_entry(

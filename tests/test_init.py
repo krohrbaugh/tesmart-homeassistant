@@ -15,16 +15,14 @@ if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from .conftest import FakeMediaSwitch
 
 
 ENTITY_ID = "media_player.desk_kvm"
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "mock_get_media_switch"
-)
+pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
 
 async def test_setup_and_unload(

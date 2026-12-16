@@ -20,11 +20,11 @@ from homeassistant.const import (
 )
 from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant_custom_component.common import mock_restore_cache
+from pytest_homeassistant.common import mock_restore_cache
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from .conftest import FakeMediaSwitch
 
@@ -33,9 +33,7 @@ BUZZER = "switch.desk_kvm_buzzer_enabled"
 AUTO_DETECT = "switch.desk_kvm_auto_input_detection"
 LED_TIMEOUT = "select.desk_kvm_led_timeout"
 
-pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "mock_get_media_switch"
-)
+pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
 
 async def _setup(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
