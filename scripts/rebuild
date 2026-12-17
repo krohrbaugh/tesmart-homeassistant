@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Start development instance of Home Assistant in the devcontainer
+# Rebuild the development container
 #
 set -e
 set -o pipefail

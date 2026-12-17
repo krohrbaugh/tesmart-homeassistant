@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Stops and destroys devcontainer
+# Stop the development container
 #
 set -e
 set -o pipefail

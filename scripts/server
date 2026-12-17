@@ -2,6 +2,8 @@
 #
 # Start development instance of Home Assistant in the devcontainer
 #
+# Accessible via http://localhost:8123/
+#
 set -e
 set -o pipefail
 
