@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#
+# Start development instance of Home Assistant in the devcontainer
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/scripts/shared/common.sh"
+# shellcheck source=scripts/shared/devcontainer.sh
+source "$SHARED_ROOT/devcontainer.sh"
+
+# Start devcontainer (will no-op if already running)
+devcontainer up
+
+# Start shell
+devcontainer exec scripts/container/server

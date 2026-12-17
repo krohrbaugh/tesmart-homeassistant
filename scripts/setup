@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-
+#
+# Install Python dependencies
+#
 set -e
+set -o pipefail
 
-cd "$(dirname "$0")/.."
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
 
 # Install common requirements (pip) first so any pip upgrade completes
 # before the rest of the dependencies are installed.

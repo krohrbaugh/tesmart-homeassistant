@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#
+# Run unit tests
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+scripts/test

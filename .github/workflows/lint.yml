@@ -39,3 +39,15 @@ jobs:
 
       - name: Format
         run: python3 -m ruff format . --check
+
+  shellcheck:
+    name: "ShellCheck"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint scripts
+        run: find scripts -type f ! -name "*.md" -exec shellcheck -x {} +

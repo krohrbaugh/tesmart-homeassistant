@@ -6,6 +6,8 @@ __pycache__
 */dist/*
 venv/
 env/
+.venv/
+.env/
 
 # misc
 .coverage
