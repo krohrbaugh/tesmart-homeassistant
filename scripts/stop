@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#
+# Stop the development container
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/scripts/shared/common.sh"
+# shellcheck source=scripts/shared/devcontainer.sh
+source "$SHARED_ROOT/devcontainer.sh"
+
+# Find devcontainer ID
+container_id=$(docker ps -aq --filter "label=devcontainer.local_folder=$(pwd)")
+
+# Stop devcontainer
+if [[ -n "$container_id" ]]; then
+  docker stop "$container_id" > /dev/null
+  echo "Docker container $container_id stopped."
+else
+  echo "WARN: No container detected; nothing stopped or deleted."
+fi

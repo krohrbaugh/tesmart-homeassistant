@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#
+# Format and lint code
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+scripts/lint

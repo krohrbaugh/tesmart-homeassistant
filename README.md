@@ -125,48 +125,85 @@ updated by Home Assistant.
 
 ## Development workflow
 
-Setup a virtual environment:
+Project workflow scripts will create a Python virtual environment in `.venv` and
+manage the development container using the `devcontainer` CLI (see below).
+
+To use the following scripts, ensure you have these prerequisites installed:
+
+- [Python 3.14.2+][python-install]
+- [docker][docker-install]
+- [jq][jq-install]
+- [devcontainer CLI][devcontainer-install]
+- [shellcheck][shellcheck-install]
+
+Unit tests, linter and formatting can all be run outside or within the
+container, but the Home Assistant development instance itself should be run from
+the container.
 
 ```sh
-$ python3 -m venv env
-$ env/bin/activate
+# Bootstrap Python virtual environment (.venv) and devcontainer using CLI
+scripts/bootstrap
+
+# Activate virtual environment
+.venv/bin/activate
+
+# Install Python dependencies
+scripts/setup
+
+# Run unit tests
+scripts/test
+
+# Lint and format
+scripts/lint
+
+# Shell in container
+scripts/console
+
+# Run Home Assistant instance in container => https://localhost:8123
+scripts/server
+
+# Rebuild devcontainer (required after editing .devcontainer.json)
+scripts/rebuild
+
+# Destroy Python virtual environment and devcontainer
+scripts/nuke
 ```
 
-Install Python dependencies:
-
-```sh
-$ scripts/setup
-```
-
-This allows you to run unit tests and the linter:
-
-```sh
-$ scripts/test
-$ scripts/lint
-```
+### Container operations
 
 To run a development Home Assistant instance itself, use the development
-container specified in `.devcontainer.json`.
-
-You can do this inside VS Code (or similar) by opening the project directory,
-and then selecting "Dev Container: Open Workspace in Container" from the Command
-Palette.
-
-Or you can install the `devcontainer` CLI tool, and use it to work with the
-container. See [documentation][devcontainer-docs].
-
-Once you have the container running, launch the development Home Assistant
-instance:
-
-```sh
-$ scripts/develop
-```
-
-This should start Home Assistant and let you load it at http://localhost:8123.
+container specified in `.devcontainer.json`. This is most easily done using
+either the `devcontainer` CLI tool, or VS Code.
 
 _NOTE:_ Some Home Assistant dependencies are auto-installed at launch, which often
-causes errors on first launch. Terminate the script and launch it again, and
-Home Assistant should start cleanly.
+causes errors on first launch. Home Assistant should start cleanly on the second
+launch of the script after a container build.
+
+#### `devcontainer` CLI (recommended)
+
+With the `devcontainer` CLI tool installed ([documentation][devcontainer-docs]):
+
+```sh
+# Start an interactive shell within the container
+scripts/console
+
+# Start the development instance of Home Assistant @ http://localhost:8123
+scripts/server
+
+# Rebuild devcontainer (required after editing .devcontainer.json)
+scripts/rebuild
+
+# Stop the container
+scripts/stop
+```
+
+#### VS Code
+
+Open the project directory in VS Code. It should detect `.devcontainer.json`
+and ask to build a container and re-open the workspace from inside it. Do that.
+
+You can also manually build the container by selecting "Dev Container: Open
+Workspace in Container" from the Command Pallette.
 
 ## Contributions welcome
 
@@ -175,15 +212,20 @@ If you want to contribute to this please read the
 
 ***
 
-[devcontainer-docs]: https://code.visualstudio.com/docs/devcontainers/devcontainer-cli
-[dhcp]: https://en.wikipedia.org/wiki/Dynamic_Host_Configuration_Protocol
-[tesmart-integration]: https://github.com/krohrbaugh/tesmart-homeassistant
-[hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
-[commits-shield]: https://img.shields.io/github/commit-activity/y/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
 [commits]: https://github.com/krohrbaugh/tesmart-homeassistant/commits/main
-[forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
+[commits-shield]: https://img.shields.io/github/commit-activity/y/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
+[devcontainer-docs]: https://code.visualstudio.com/docs/devcontainers/devcontainer-cli
+[devcontainer-install]: https://github.com/devcontainers/cli
+[dhcp]: https://en.wikipedia.org/wiki/Dynamic_Host_Configuration_Protocol
+[docker-install]: https://docs.docker.com/engine/install/
 [forum]: https://community.home-assistant.io/
+[forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
+[hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
+[jq-install]: https://jqlang.org/
 [license-shield]: https://img.shields.io/github/license/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-Kevin%20Rohrbaugh%20%40krohrbaugh-blue.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
+[python-install]: https://www.python.org/downloads/
 [releases]: https://github.com/krohrbaugh/tesmart-homeassistant/releases
+[releases-shield]: https://img.shields.io/github/release/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
+[shellcheck-install]: https://github.com/koalaman/shellcheck
+[tesmart-integration]: https://github.com/krohrbaugh/tesmart-homeassistant

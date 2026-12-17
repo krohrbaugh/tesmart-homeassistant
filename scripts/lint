@@ -1,8 +1,21 @@
 #!/usr/bin/env bash
-
+#
+# Format and lint code
+#
 set -e
+set -o pipefail
 
-cd "$(dirname "$0")/.."
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
 
+# Auto-format Python
 ruff format .
+
+# Lint Python
 ruff check . --fix
+
+# Lint scripts (if necessary)
+scripts_dirty=$(git status --porcelain scripts/)
+if [ -n "$scripts_dirty" ]; then
+  find scripts -type f ! -name "*.md" -exec shellcheck -x {} + && echo "shellcheck: Passed!"
+fi

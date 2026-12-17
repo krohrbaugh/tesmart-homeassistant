@@ -1,9 +1,9 @@
 {
     "name": "tesmart-homeassistant",
     "image": "mcr.microsoft.com/devcontainers/base:debian",
-    "postCreateCommand": "scripts/setup_container",
-    "forwardPorts": [
-        8123
+    "postCreateCommand": "scripts/container/setup",
+    "appPort": [
+        "8123:8123"
     ],
     "portsAttributes": {
         "8123": {
@@ -18,7 +18,8 @@
                 "github.vscode-pull-request-github",
                 "ms-python.python",
                 "ms-python.vscode-pylance",
-                "ryanluker.vscode-coverage-gutters"
+                "ryanluker.vscode-coverage-gutters",
+                "timonwong.shellcheck"
             ],
             "settings": {
                 "files.eol": "\n",
@@ -42,6 +43,7 @@
         },
         "ghcr.io/devcontainers-extra/features/apt-packages:1": {
             "packages": "ffmpeg,libturbojpeg0,libpcap-dev"
-        }
+        },
+        "ghcr.io/devcontainers-extra/features/shellcheck:1": {}
     }
 }

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#
+# Starts development instance of Home Assistant
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# Create config dir if not present
+if [[ ! -d "${PROJECT_DIR}/config" ]]; then
+    mkdir -p "${PROJECT_DIR}/config"
+    hass --config "${PROJECT_DIR}/config" --script ensure_config
+fi
+
+# Set the path to custom_components
+## This let's us have the structure we want <root>/custom_components/tesmart
+## while at the same time have Home Assistant configuration inside <root>/config
+## without resulting to symlinks.
+export PYTHONPATH="${PYTHONPATH}:${PROJECT_DIR}/custom_components"
+
+# Start Home Assistant
+hass --config "${PROJECT_DIR}/config" --debug
