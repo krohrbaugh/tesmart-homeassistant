@@ -40,6 +40,9 @@ jobs:
       - name: Format
         run: python3 -m ruff format . --check
 
+      - name: Spelling
+        run: codespell
+
   shellcheck:
     name: "ShellCheck"
     runs-on: "ubuntu-latest"

@@ -203,7 +203,7 @@ Open the project directory in VS Code. It should detect `.devcontainer.json`
 and ask to build a container and re-open the workspace from inside it. Do that.
 
 You can also manually build the container by selecting "Dev Container: Open
-Workspace in Container" from the Command Pallette.
+Workspace in Container" from the Command Palette.
 
 ## Contributions welcome
 

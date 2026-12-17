@@ -4,12 +4,11 @@ repos:
     hooks:
       - id: ruff
         args: [ --fix ]
-      # - id: ruff-format
+      - id: ruff-format
   - repo: https://github.com/codespell-project/codespell
     rev: v2.4.3
     hooks:
       - id: codespell
-        args: [ -L hass ]
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:

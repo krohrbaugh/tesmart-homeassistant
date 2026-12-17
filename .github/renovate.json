@@ -39,6 +39,16 @@
       "description": "manifest.json must require the same teeheesmart version the dev environment installs, so both are upgraded together",
       "matchPackageNames": ["teeheesmart"],
       "groupName": "teeheesmart"
+    },
+    {
+      "description": "codespell is pinned in requirements_lint.txt for CI and in .pre-commit-config.yaml for the git hook, so both are upgraded together",
+      "matchPackageNames": ["codespell", "codespell-project/codespell"],
+      "groupName": "codespell"
+    },
+    {
+      "description": "ruff is pinned in requirements_lint.txt for CI and in .pre-commit-config.yaml for the git hook, so both are upgraded together",
+      "matchPackageNames": ["ruff", "astral-sh/ruff-pre-commit"],
+      "groupName": "ruff"
     }
   ]
 }
