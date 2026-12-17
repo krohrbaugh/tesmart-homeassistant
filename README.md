@@ -123,6 +123,51 @@ the source list. Automations can select a source by number or alias.
 - **Polling interval:** (default: 30 seconds) Sets how frequently the device state is
 updated by Home Assistant.
 
+## Development workflow
+
+Setup a virtual environment:
+
+```sh
+$ python3 -m venv env
+$ env/bin/activate
+```
+
+Install Python dependencies:
+
+```sh
+$ scripts/setup
+```
+
+This allows you to run unit tests and the linter:
+
+```sh
+$ scripts/test
+$ scripts/lint
+```
+
+To run a development Home Assistant instance itself, use the development
+container specified in `.devcontainer.json`.
+
+You can do this inside VS Code (or similar) by opening the project directory,
+and then selecting "Dev Container: Open Workspace in Container" from the Command
+Palette.
+
+Or you can install the `devcontainer` CLI tool, and use it to work with the
+container. See [documentation][devcontainer-docs].
+
+Once you have the container running, launch the development Home Assistant
+instance:
+
+```sh
+$ scripts/develop
+```
+
+This should start Home Assistant and let you load it at http://localhost:8123.
+
+_NOTE:_ Some Home Assistant dependencies are auto-installed at launch, which often
+causes errors on first launch. Terminate the script and launch it again, and
+Home Assistant should start cleanly.
+
 ## Contributions welcome
 
 If you want to contribute to this please read the
@@ -130,6 +175,7 @@ If you want to contribute to this please read the
 
 ***
 
+[devcontainer-docs]: https://code.visualstudio.com/docs/devcontainers/devcontainer-cli
 [dhcp]: https://en.wikipedia.org/wiki/Dynamic_Host_Configuration_Protocol
 [tesmart-integration]: https://github.com/krohrbaugh/tesmart-homeassistant
 [hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
