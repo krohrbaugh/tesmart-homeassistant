@@ -1,7 +1,7 @@
 {
     "name": "tesmart-homeassistant",
     "image": "mcr.microsoft.com/devcontainers/base:debian",
-    "postCreateCommand": "scripts/setup",
+    "postCreateCommand": "scripts/setup_container",
     "forwardPorts": [
         8123
     ],

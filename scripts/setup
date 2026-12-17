@@ -8,10 +8,3 @@ cd "$(dirname "$0")/.."
 # before the rest of the dependencies are installed.
 python3 -m pip install --requirement requirements_common.txt
 python3 -m pip install --requirement requirements_dev.txt
-
-# Install go2rtc
-# AMD64: go2rtc_linux_amd64
-# Mac silicon: go2rtc_linux_arm64
-GO2RTC_URL=https://github.com/AlexxIT/go2rtc/releases/download/v1.10.0/go2rtc_linux_arm64
-sudo curl -L $GO2RTC_URL -o /usr/local/bin/go2rtc
-sudo chmod +x /usr/local/bin/go2rtc
