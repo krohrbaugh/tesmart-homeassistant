@@ -19,6 +19,14 @@
       "matchStrings": ["\"homeassistant\":\\s*\"(?<currentValue>[^\"]+)\""],
       "depNameTemplate": "homeassistant",
       "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the integration's runtime requirements declared in manifest.json",
+      "managerFilePatterns": ["/^custom_components/tesmart/manifest\\.json$/"],
+      "matchStrings": ["\"(?<depName>[A-Za-z0-9][A-Za-z0-9._-]*)(?<currentValue>==[^\"]+)\""],
+      "datasourceTemplate": "pypi",
+      "versioningTemplate": "pep440"
     }
   ],
   "packageRules": [
@@ -26,6 +34,11 @@
       "description": "pytest-homeassistant pins an exact Home Assistant version, so it, homeassistant and the hacs.json minimum must be upgraded together",
       "matchPackageNames": ["homeassistant", "pytest-homeassistant"],
       "groupName": "Home Assistant"
+    },
+    {
+      "description": "manifest.json must require the same teeheesmart version the dev environment installs, so both are upgraded together",
+      "matchPackageNames": ["teeheesmart"],
+      "groupName": "teeheesmart"
     }
   ]
 }
