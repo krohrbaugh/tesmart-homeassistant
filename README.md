@@ -16,6 +16,8 @@ TCP._
 Platform | Description
 -- | --
 `media_player` | Select media source.
+`switch` | Configure buzzer and input auto detection.
+`select` | Configure LED timeout.
 
 ## Installation
 
