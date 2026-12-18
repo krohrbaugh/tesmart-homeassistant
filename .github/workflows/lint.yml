@@ -40,6 +40,32 @@ jobs:
       - name: Format
         run: python3 -m ruff format . --check
 
+  codespell:
+    name: "Spelling"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.15"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements_common.txt
+            requirements_lint.txt
+
+      - name: Install requirements
+        run: |
+          python3 -m pip install -r requirements_common.txt
+          python3 -m pip install -r requirements_lint.txt
+
+      - name: Check spelling
+        run: codespell
+
   shellcheck:
     name: "ShellCheck"
     runs-on: "ubuntu-latest"

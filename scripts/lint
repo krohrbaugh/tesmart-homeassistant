@@ -8,11 +8,11 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-# Auto-format Python
-ruff format .
-
 # Lint Python
 ruff check . --fix
+
+# Auto-format Python
+ruff format .
 
 # Lint scripts (if necessary)
 scripts_dirty=$(git status --porcelain scripts/)

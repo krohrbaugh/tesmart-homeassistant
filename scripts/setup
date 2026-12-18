@@ -12,3 +12,17 @@ cd "$PROJECT_DIR"
 # before the rest of the dependencies are installed.
 python3 -m pip install --requirement requirements_common.txt
 python3 -m pip install --requirement requirements_dev.txt
+
+# Install git hooks defined in .pre-commit-config.yaml.
+# Respect custom hook directories, which pre-commit refuses to modify.
+if git config --get core.hooksPath >/dev/null; then
+  echo "Warning: Git core.hooksPath is configured. Skipping pre-commit install." >&2
+  exit 0
+fi
+
+# The host and container share .git/hooks. A hook installed from the host's
+# venv also works in the container, where pre-commit is always on PATH, but
+# not the other way around. So the container installs one only if none exists.
+if [ -n "${VIRTUAL_ENV:-}" ] || [ ! -f "$(git rev-parse --git-path hooks/pre-commit)" ]; then
+  pre-commit install
+fi
