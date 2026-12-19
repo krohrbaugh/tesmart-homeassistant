@@ -79,7 +79,19 @@ def mock_get_media_switch(fake_switch: FakeMediaSwitch) -> Generator[MagicMock]:
 
 @pytest.fixture
 def config_entry(hass: HomeAssistant) -> MockConfigEntry:
-    """Return a config entry for a switch at 10.0.0.5."""
+    """Return a config entry for a switch at 10.0.0.5, renamed by the user."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Desk KVM",
+        data={CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def legacy_config_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Return an entry created before the name was removed from the config flow."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Desk KVM",

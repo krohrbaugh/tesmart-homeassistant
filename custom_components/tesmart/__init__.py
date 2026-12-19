@@ -7,7 +7,7 @@ https://github.com/krohrbaugh/tesmart-homeassistant
 
 from typing import TYPE_CHECKING
 
-from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT, Platform
+from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT, Platform
 
 from .api import TesmartApiClient
 from .coordinator import TesmartDataUpdateCoordinator
@@ -32,7 +32,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: TesmartConfigEntry) -> b
         hass=hass,
         config_entry=entry,
         client=TesmartApiClient(
-            name=entry.data[CONF_NAME],
             ip_address=entry.data[CONF_IP_ADDRESS],
             port=entry.data.get(CONF_PORT),
         ),

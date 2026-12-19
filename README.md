@@ -84,15 +84,18 @@ to create it.
 1. In the HA UI go to "Settings" -> "Devices & Services", then click "+ Add
 Integration" and search for "TESmart"
 1. Click on _TESmart_, and the device configuration form appears.
-1. Fill out the form, providing a name for the TESmart switch, and the IP address
-you configured for it.
+1. Fill out the form with the IP address (or hostname) you configured for the
+TESmart switch. The port is optional.
 
     <img src="/assets/images/configure.png" width="300">
 
     **Figure 1:** New device configuration form.
 
-1. Click "Submit" to create the device. If successful, HA will ask what Area to assign the
-device to.
+1. Click "Submit" to create the device. If successful, HA shows a dialog where you
+can name the device and assign it to an Area. Entity IDs are generated from these,
+so a switch named "KVM" in the "Office" area becomes `media_player.office_kvm`.
+1. The integration entry is titled _TESmart_. To tell several switches apart on
+the integration's page, rename an entry from its menu.
 
 ## Device operation
 

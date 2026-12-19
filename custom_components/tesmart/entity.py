@@ -27,7 +27,7 @@ class TesmartEntity(CoordinatorEntity[TesmartDataUpdateCoordinator]):
             identifiers={(DOMAIN, uid)},
             manufacturer=NAME,
             model=model,
-            name=coordinator.client.name,
+            name=coordinator.config_entry.title,
         )
 
     @property

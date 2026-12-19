@@ -5,8 +5,9 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant import config_entries
-from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT
+from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 
 from custom_components.tesmart.const import DOMAIN
 
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
-USER_INPUT = {CONF_NAME: "Desk KVM", CONF_IP_ADDRESS: " 10.0.0.5 ", CONF_PORT: 5000.0}
+USER_INPUT = {CONF_IP_ADDRESS: " 10.0.0.5 ", CONF_PORT: 5000.0}
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
@@ -25,11 +26,14 @@ async def test_user_flow_creates_entry(
     hass: HomeAssistant,
     mock_get_media_switch: MagicMock,
 ) -> None:
-    """A reachable device creates an entry with a cleaned host and integer port."""
+    """A reachable device creates a `TESmart` entry with only host and port."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert result.get("type") == FlowResultType.FORM
+    data_schema = result.get("data_schema")
+    assert data_schema is not None
+    assert {str(key) for key in data_schema.schema} == {CONF_IP_ADDRESS, CONF_PORT}
 
     with patch("custom_components.tesmart.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_configure(
@@ -37,12 +41,11 @@ async def test_user_flow_creates_entry(
         )
 
     assert result.get("type") == FlowResultType.CREATE_ENTRY
-    assert result.get("title") == "Desk KVM"
+    assert result.get("title") == "TESmart"
 
     result_data = result.get("data")
     assert result_data is not None
     assert result_data == {
-        CONF_NAME: "Desk KVM",
         CONF_IP_ADDRESS: "10.0.0.5",
         CONF_PORT: 5000,
     }
@@ -118,3 +121,26 @@ async def test_user_flow_aborts_on_duplicate_host(
     assert result.get("reason") == "already_configured"
 
     mock_get_media_switch.assert_not_called()
+
+
+async def test_new_entry_device_named_after_entry_title(
+    hass: HomeAssistant,
+) -> None:
+    """A new entry's device is registered with the entry title as its name."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    await hass.async_block_till_done()
+
+    assert result.get("type") == FlowResultType.CREATE_ENTRY
+    entry = result.get("result")
+    assert entry is not None
+
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, entry.entry_id), entry.entry_id
+    )
+    assert device is not None
+    assert device.name == "TESmart"

@@ -64,12 +64,10 @@ class TesmartApiClient:
 
     def __init__(
         self,
-        name: str,
         ip_address: str,
         port: int | None = None,
     ) -> None:
         """Initialize client."""
-        self._name = name
         self._ip_address = ip_address
         self._port = port
 
@@ -142,11 +140,6 @@ class TesmartApiClient:
         return self._device is not None
 
     @property
-    def name(self) -> str:
-        """Returns the user-provided device name."""
-        return self._name
-
-    @property
     def input_count(self) -> int:
         """Returns the number of inputs the device supports."""
         return self._attr_input_count
@@ -190,14 +183,12 @@ class TesmartApiClient:
         except OSError as exception:
             # Timeouts, refused connections, unreachable hosts, and DNS failures
             error_message = (
-                f"Failed connecting to device '{self._name}' at"
-                f"{self._device_url}: {exception}"
+                f"Failed connecting to device at {self._device_url}: {exception}"
             )
             raise TesmartApiClientCommunicationError(error_message) from exception
         except Exception as exception:
             error_message = (
-                f"Unknown error connecting to device '{self._name}' at"
-                f" {self._device_url}: {exception}"
+                f"Unknown error connecting to device at {self._device_url}: {exception}"
             )
             raise TesmartApiClientError(error_message) from exception
 
