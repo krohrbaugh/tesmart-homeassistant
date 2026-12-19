@@ -11,6 +11,10 @@ cd "$PROJECT_DIR"
 # Install Python dependencies
 scripts/setup
 
+# Install the browser used by scripts/screenshots, and the system libraries it
+# needs (using sudo)
+python3 -m playwright install --with-deps chromium
+
 # Install go2rtc
 # AMD64: go2rtc_linux_amd64
 # Apple silicon: go2rtc_linux_arm64

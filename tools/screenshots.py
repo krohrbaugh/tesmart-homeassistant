@@ -6,7 +6,7 @@ switch, then uses Playwright to capture the config flow form, the device page
 and the source selection dialog. Nothing outside a temporary directory is
 touched, so it is safe to run next to a development instance.
 
-Run it through `scripts/screenshots`.
+Run it in the devcontainer through `scripts/screenshots`.
 """
 
 import argparse

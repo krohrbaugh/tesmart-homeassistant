@@ -13,10 +13,6 @@ cd "$PROJECT_DIR"
 python3 -m pip install --requirement requirements_common.txt
 python3 -m pip install --requirement requirements_dev.txt
 
-# Install the browser used by scripts/screenshots. On Linux, --with-deps also
-# installs the system libraries it needs (using sudo); elsewhere it is a no-op.
-python3 -m playwright install --with-deps chromium
-
 # Install git hooks defined in .pre-commit-config.yaml.
 # Respect custom hook directories, which pre-commit refuses to modify.
 if git config --get core.hooksPath >/dev/null; then

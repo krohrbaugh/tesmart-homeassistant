@@ -161,7 +161,7 @@ scripts/test
 # Lint and format
 scripts/lint
 
-# Recapture the screenshots in assets/images
+# Recapture the screenshots in assets/images (runs in container)
 scripts/screenshots
 
 # Shell in container
