@@ -107,11 +107,11 @@ information page.
 
     **Figure 2:** Configured device information page.
 
-1. Click on the device name under the "Controls" section to show the source
-selection dialog. Select an input from the list and confirm that your switch
-changed inputs.
+1. Click on the device name under the "Controls" section to show the device
+dialog. Click the source button, select an input from the list and confirm that
+your switch changed inputs.
 
-    <img src="/assets/images/source_select.png" width="450">
+    <img src="/assets/images/source_select.png" width="300">
 
     **Figure 3:** Device source selection interface.
 
@@ -160,6 +160,9 @@ scripts/test
 
 # Lint and format
 scripts/lint
+
+# Recapture the screenshots in assets/images
+scripts/screenshots
 
 # Shell in container
 scripts/console
