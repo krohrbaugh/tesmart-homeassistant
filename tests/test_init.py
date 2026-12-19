@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from .conftest import FakeMediaSwitch
 
 
-ENTITY_ID = "media_player.desk_kvm"
+ENTITY_ID = "media_player.tesmart"
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
@@ -55,7 +55,7 @@ async def test_legacy_entry_with_stored_name_loads(
     await hass.async_block_till_done()
 
     assert legacy_config_entry.state is ConfigEntryState.LOADED
-    state = hass.states.get(ENTITY_ID)
+    state = hass.states.get("media_player.desk_kvm")
     assert state is not None
     assert state.state == STATE_ON
 

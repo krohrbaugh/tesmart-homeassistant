@@ -29,9 +29,9 @@ if TYPE_CHECKING:
     from .conftest import FakeMediaSwitch
 
 
-BUZZER = "switch.desk_kvm_buzzer_enabled"
-AUTO_DETECT = "switch.desk_kvm_auto_input_detection"
-LED_TIMEOUT = "select.desk_kvm_led_timeout"
+BUZZER = "switch.tesmart_buzzer_enabled"
+AUTO_DETECT = "switch.tesmart_auto_input_detection"
+LED_TIMEOUT = "select.tesmart_led_timeout"
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
