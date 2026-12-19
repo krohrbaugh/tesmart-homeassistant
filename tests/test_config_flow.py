@@ -8,6 +8,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.tesmart.const import DOMAIN
 
@@ -144,3 +145,46 @@ async def test_new_entry_device_named_after_entry_title(
     )
     assert device is not None
     assert device.name == "TESmart"
+
+
+async def test_two_devices_without_names(
+    hass: HomeAssistant,
+) -> None:
+    """Two switches at different hosts get separate entries, devices and entities."""
+    entries = []
+    for host in ("10.0.0.5", "10.0.0.6"):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_IP_ADDRESS: host}
+        )
+        await hass.async_block_till_done()
+
+        assert result.get("type") == FlowResultType.CREATE_ENTRY
+        assert result.get("title") == "TESmart"
+        entry = result.get("result")
+        assert entry is not None
+        entries.append(entry)
+
+    assert hass.config_entries.async_entries(DOMAIN) == entries
+
+    device_registry = dr.async_get(hass)
+    devices = [
+        device_registry.async_get_device_by_identifier(
+            (DOMAIN, entry.entry_id), entry.entry_id
+        )
+        for entry in entries
+    ]
+    assert all(device is not None for device in devices)
+    assert devices[0] != devices[1]
+    assert {device.name for device in devices if device} == {"TESmart"}
+
+    entity_registry = er.async_get(hass)
+    media_players = [
+        entity.entity_id
+        for entry in entries
+        for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+        if entity.domain == "media_player"
+    ]
+    assert media_players == ["media_player.tesmart", "media_player.tesmart_2"]
