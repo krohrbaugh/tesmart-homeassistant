@@ -9,16 +9,25 @@ PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
 # Lint Python
+echo "ruff: linting . . ."
 ruff check . --fix
 
 # Auto-format Python
+echo
+echo "ruff: formatting . . ."
 ruff format .
 
 # Type check Python
+echo
+echo "pyrefly: type checking . . ."
 pyrefly check
 
 # Lint scripts (if necessary)
+echo
 scripts_dirty=$(git status --porcelain scripts/)
 if [ -n "$scripts_dirty" ]; then
-  find scripts -type f ! -name "*.md" -exec shellcheck -x {} + && echo "shellcheck: Passed!"
+  echo "shellcheck: linting . . ."
+  find scripts -type f ! -name "*.md" -exec shellcheck -x {} + && echo "Passed!"
+else
+  echo "shellcheck: skipped."
 fi
