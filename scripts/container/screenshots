@@ -11,4 +11,4 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-python3 tools/screenshots.py "$@"
+python3 -m tools.screenshots "$@"

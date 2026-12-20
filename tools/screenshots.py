@@ -22,11 +22,18 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
-from fake_switch import FakeSwitch
-from playwright.async_api import Locator, Page, async_playwright
+from playwright.async_api import (
+    FloatRect,
+    Locator,
+    Page,
+    ViewportSize,
+    async_playwright,
+)
+
+from tools.fake_switch import FakeSwitch
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncGenerator
 
 LOGGER = logging.getLogger("screenshots")
 
@@ -74,7 +81,7 @@ logger:
 STARTUP_TIMEOUT_SEC = 300
 LOG_TAIL_LINES = 40
 UI_TIMEOUT_MS = 30_000
-VIEWPORT = {"width": 1280, "height": 1000}
+VIEWPORT: ViewportSize = {"width": 1280, "height": 1000}
 
 
 @dataclass
@@ -117,7 +124,7 @@ def _write_config(config_dir: Path, port: int) -> None:
 
 
 @contextlib.asynccontextmanager
-async def _home_assistant(config_dir: Path) -> AsyncIterator[str]:
+async def _home_assistant(config_dir: Path) -> AsyncGenerator[str]:
     """Run Home Assistant until the context exits, yielding its URL."""
     port = _free_port()
     _write_config(config_dir, port)
@@ -368,7 +375,7 @@ async def _set_source_aliases(
 
 
 @contextlib.asynccontextmanager
-async def _browser_page(instance: Instance) -> AsyncIterator[Page]:
+async def _browser_page(instance: Instance) -> AsyncGenerator[Page]:
     """Open a logged-in browser page in dark mode."""
     tokens = {
         "access_token": instance.token,
@@ -445,7 +452,7 @@ async def _capture_source_select(
     )
 
 
-async def _box(locator: Locator) -> dict[str, float]:
+async def _box(locator: Locator) -> FloatRect:
     box = await locator.bounding_box()
     if box is None:
         msg = f"Element is not visible: {locator}"
@@ -453,7 +460,7 @@ async def _box(locator: Locator) -> dict[str, float]:
     return box
 
 
-def _union(*boxes: dict[str, float]) -> dict[str, float]:
+def _union(*boxes: FloatRect) -> FloatRect:
     left = min(box["x"] for box in boxes)
     top = min(box["y"] for box in boxes)
     right = max(box["x"] + box["width"] for box in boxes)

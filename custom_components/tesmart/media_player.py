@@ -57,7 +57,8 @@ async def async_setup_entry(
 class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     """Representation of a TESmart media switch."""
 
-    _attr_supported_features = MediaPlayerEntityFeature.SELECT_SOURCE
+    # Home Assistant pattern: narrows the attribute declared on the base classes
+    _attr_supported_features = MediaPlayerEntityFeature.SELECT_SOURCE  # pyrefly: ignore[bad-override-mutable-attribute]
     _attr_name = None
 
     def __init__(
@@ -67,7 +68,8 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     ) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
-        self.entity_description = entity_description
+        # Home Assistant pattern: narrows the entity description type
+        self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
 
     def input_count(self) -> int:
         """Return number of inputs supported by the media player."""
@@ -81,7 +83,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
 
     @property
     @override
-    def source(self) -> str | None:  # type: ignore reportIncompatibleVariableOverride
+    def source(self) -> str | None:
         """Name of the current input source."""
         selected: str | None = self._prop(TesmartApiStateKeys.SOURCE_SELECTED)
         if selected is None:

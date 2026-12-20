@@ -25,7 +25,8 @@ if TYPE_CHECKING:
 class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     """Class to manage fetching data from devices."""
 
-    config_entry: ConfigEntry
+    # Home Assistant pattern: narrows the base class's `ConfigEntry | None`
+    config_entry: ConfigEntry  # pyrefly: ignore[bad-override-mutable-attribute]
 
     def __init__(
         self,

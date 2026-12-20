@@ -71,7 +71,8 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
     ) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
-        self.entity_description = entity_description
+        # Home Assistant pattern: narrows the entity description type
+        self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
         self._attr_name = (
             entity_description.name
             if isinstance(entity_description.name, str)

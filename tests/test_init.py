@@ -44,7 +44,8 @@ async def test_setup_and_unload(
 
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     await hass.async_block_till_done()
-    assert config_entry.state is ConfigEntryState.NOT_LOADED
+    # The state changes during the unload above, which Pyrefly can't see
+    assert config_entry.state is ConfigEntryState.NOT_LOADED  # pyrefly: ignore[unnecessary-comparison]
 
 
 async def test_legacy_entry_with_stored_name_loads(
