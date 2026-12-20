@@ -193,6 +193,7 @@ async def test_two_devices_without_names(
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Set up the entry and wait until its platforms have finished loading."""
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
@@ -200,6 +201,7 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 async def _reconfigure(
     hass: HomeAssistant, entry: MockConfigEntry, user_input: dict[str, Any]
 ) -> Any:
+    """Open the entry's reconfigure form, submit `user_input`, and return the result."""
     result = await entry.start_reconfigure_flow(hass)
     assert result.get("type") is FlowResultType.FORM
     assert result.get("step_id") == "reconfigure"
