@@ -24,6 +24,14 @@ done
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
+# Check Python version settings first (with --all), since a wrong version can
+# make the other checks fail
+if [ "$all" = true ]; then
+  echo "python version: checking . . ."
+  python3 tools/check_python_version.py
+  echo
+fi
+
 # Lint Python
 echo "ruff: linting . . ."
 ruff check . --fix
@@ -37,13 +45,6 @@ ruff format .
 echo
 echo "pyrefly: type checking . . ."
 pyrefly check
-
-# Check Python version settings (with --all)
-if [ "$all" = true ]; then
-  echo
-  echo "python version: checking . . ."
-  python3 tools/check_python_version.py
-fi
 
 # Lint scripts (with --all, or if scripts/ has changes)
 scripts_dirty=$(git status --porcelain scripts/)

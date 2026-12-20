@@ -63,11 +63,11 @@ jobs:
           python3 -m pip install -r requirements_common.txt
           python3 -m pip install -r requirements_dev.txt
 
-      - name: Type check
-        run: python3 -m pyrefly check
-
       - name: Check Python version settings
         run: python3 tools/check_python_version.py
+
+      - name: Type check
+        run: python3 -m pyrefly check
 
   codespell:
     name: "Spelling"
