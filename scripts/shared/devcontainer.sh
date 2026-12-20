@@ -38,7 +38,12 @@ devcontainer_exec_until_exit() {
   trap "devcontainer exec pkill -f '$pattern' >/dev/null 2>&1 || true; wait" EXIT
   trap 'exit 130' INT TERM
 
-  # In the background, so the traps run as soon as a signal arrives
-  devcontainer exec "$@" &
+  # In the background, so the traps run as soon as a signal arrives, and in
+  # its own process group (set -m), so Ctrl+C reaches only this script and
+  # the devcontainer CLI stays up until the process has stopped. Its stdin is
+  # /dev/null, since a background group can't read from the terminal.
+  set -m
+  devcontainer exec "$@" </dev/null &
+  set +m
   wait $!
 }
