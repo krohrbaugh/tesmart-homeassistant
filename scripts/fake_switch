@@ -21,14 +21,4 @@ source "$SHARED_ROOT/devcontainer.sh"
 # Start devcontainer (will no-op if already running)
 devcontainer up
 
-# Signals don't reach processes started with `devcontainer exec`, so stopping
-# this script would leave the switch running and holding its port. Run it in
-# the background, and stop it in the container when this script exits.
-stop_switch() {
-  devcontainer exec pkill -f tools/fake_switch.py >/dev/null 2>&1 || true
-}
-trap stop_switch EXIT
-trap 'exit 130' INT TERM
-
-devcontainer exec scripts/container/fake_switch "$@" &
-wait $!
+devcontainer_exec_until_exit tools/fake_switch.py scripts/container/fake_switch "$@"

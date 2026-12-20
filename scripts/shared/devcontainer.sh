@@ -19,3 +19,23 @@ if ! command -v jq >/dev/null 2>&1; then
   echo "ERROR: jq CLI not installed."
   exit 3
 fi
+
+# Run a command in the container until it exits, and stop it if this script
+# exits first. Signals sent to this script never reach a process started with
+# `devcontainer exec`, so without this, killing this script (rather than
+# pressing Ctrl+C in a terminal) would leave the process running in the
+# container. The process gets SIGTERM, which lets it shut down cleanly.
+#
+# Usage: devcontainer_exec_until_exit <pkill pattern> <command> [args...]
+devcontainer_exec_until_exit() {
+  local pattern=$1
+  shift
+
+  # shellcheck disable=SC2064 # expand the pattern now
+  trap "devcontainer exec pkill -f '$pattern' >/dev/null 2>&1 || true" EXIT
+  trap 'exit 130' INT TERM
+
+  # In the background, so the traps run as soon as a signal arrives
+  devcontainer exec "$@" &
+  wait $!
+}
