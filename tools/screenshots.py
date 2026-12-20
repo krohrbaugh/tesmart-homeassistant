@@ -123,7 +123,6 @@ async def _home_assistant(config_dir: Path) -> AsyncIterator[str]:
         str(TOOLS_DIR / "install_requirements.py"),
         "--config",
         str(config_dir),
-        "--onboarding",
     )
 
     LOGGER.info("Starting Home Assistant on %s (log: %s)", url, log_path)

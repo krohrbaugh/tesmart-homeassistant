@@ -28,11 +28,6 @@ LOGGER = logging.getLogger("install_requirements")
 
 CONFIG_ENTRIES_FILE = Path(".storage") / "core.config_entries"
 
-# Integrations that finishing onboarding sets up. Home Assistant keeps this list
-# inside its onboarding view, so it is copied here; Home Assistant still installs
-# anything missing from it at runtime.
-ONBOARDING_DOMAINS = ("google_translate", "met", "radio_browser", "shopping_list")
-
 
 def _config_entry_domains(config_dir: Path) -> set[str]:
     """Domains of config entries created by earlier runs, if any."""
@@ -78,11 +73,6 @@ def main() -> None:
         help="Home Assistant configuration directory",
     )
     parser.add_argument(
-        "--onboarding",
-        action="store_true",
-        help="Also install requirements for integrations that onboarding sets up",
-    )
-    parser.add_argument(
         "--domain",
         action="append",
         default=[],
@@ -94,8 +84,7 @@ def main() -> None:
     # Only report what gets installed
     logging.getLogger("homeassistant").setLevel(logging.WARNING)
     logging.getLogger("homeassistant.util.package").setLevel(logging.INFO)
-    domains = [*args.domain, *(ONBOARDING_DOMAINS if args.onboarding else ())]
-    asyncio.run(install_requirements(args.config.resolve(), domains))
+    asyncio.run(install_requirements(args.config.resolve(), args.domain))
 
 
 if __name__ == "__main__":
