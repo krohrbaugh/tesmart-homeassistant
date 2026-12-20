@@ -20,5 +20,9 @@ fi
 ## without resulting to symlinks.
 export PYTHONPATH="${PYTHONPATH}:${PROJECT_DIR}/custom_components"
 
+# Install requirements up front; installing them during startup can fail the
+# first start after a container build
+python3 "${PROJECT_DIR}/tools/install_requirements.py" --config "${PROJECT_DIR}/config"
+
 # Start Home Assistant
 hass --config "${PROJECT_DIR}/config" --debug

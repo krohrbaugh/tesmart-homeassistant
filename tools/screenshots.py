@@ -30,7 +30,8 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger("screenshots")
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+TOOLS_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = TOOLS_DIR.parent
 DEFAULT_OUTPUT_DIR = PROJECT_DIR / "assets" / "images"
 
 CLIENT_ID = "http://127.0.0.1/"
@@ -65,6 +66,10 @@ http:
 logger:
   default: warning
 """
+
+# Integrations that finishing onboarding sets up, so their requirements can be
+# installed before startup. Home Assistant installs any that are missing here.
+ONBOARDING_DOMAINS = ("google_translate", "met", "radio_browser", "shopping_list")
 
 STARTUP_TIMEOUT_SEC = 300
 UI_TIMEOUT_MS = 30_000
@@ -116,6 +121,15 @@ async def _home_assistant(config_dir: Path) -> AsyncIterator[str]:
     url = f"http://127.0.0.1:{port}"
     log_path = config_dir / "screenshots.log"
 
+    LOGGER.info("Installing Home Assistant requirements")
+    await _run(
+        sys.executable,
+        str(TOOLS_DIR / "install_requirements.py"),
+        "--config",
+        str(config_dir),
+        *(arg for domain in ONBOARDING_DOMAINS for arg in ("--domain", domain)),
+    )
+
     LOGGER.info("Starting Home Assistant on %s (log: %s)", url, log_path)
     with log_path.open("w") as log:
         process = await asyncio.create_subprocess_exec(
@@ -138,6 +152,14 @@ async def _home_assistant(config_dir: Path) -> AsyncIterator[str]:
             except TimeoutError:
                 process.kill()
                 await process.wait()
+
+
+async def _run(*args: str) -> None:
+    """Run a command to completion, raising if it fails."""
+    process = await asyncio.create_subprocess_exec(*args)
+    if await process.wait() != 0:
+        msg = f"Command failed: {' '.join(args)}"
+        raise RuntimeError(msg)
 
 
 async def _wait_until_up(url: str, process: asyncio.subprocess.Process) -> None:
