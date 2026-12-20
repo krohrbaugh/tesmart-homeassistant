@@ -135,15 +135,16 @@ manage the development container using the `devcontainer` CLI (see below).
 
 To use the following scripts, ensure you have these prerequisites installed:
 
-- [Python 3.14.2+][python-install]
+- [Python 3.14.2+][python-install] (the minimum that the pinned Home Assistant
+  version requires; the devcontainer and CI use the same version)
 - [docker][docker-install]
 - [jq][jq-install]
 - [devcontainer CLI][devcontainer-install]
 - [shellcheck][shellcheck-install]
 
-Unit tests, linter and formatting can all be run outside or within the
-container, but the Home Assistant development instance itself should be run from
-the container.
+Unit tests, linting, formatting and type checking can all be run outside or
+within the container, but the Home Assistant development instance itself should
+be run from the container.
 
 ```sh
 # Bootstrap Python virtual environment (.venv) and devcontainer using CLI
@@ -158,7 +159,7 @@ scripts/setup
 # Run unit tests
 scripts/test
 
-# Lint and format
+# Lint, format and type check
 scripts/lint
 
 # Recapture the screenshots in assets/images (runs in container)
