@@ -2,8 +2,8 @@
 #
 # Without this file Pyrefly falls back to its `basic` preset, which skips
 # override checks. `strict` adds checks on top of the default, such as
-# requiring `@override` on overriding methods. Keep `python-version` at the minimum Python version that the
-# pinned Home Assistant version requires.
+# requiring `@override` on overriding methods. Keep `python-version` at the
+# minimum Python version that the pinned Home Assistant version requires.
 
 project-includes = ["custom_components", "tests", "tools"]
 python-version = "3.14"
