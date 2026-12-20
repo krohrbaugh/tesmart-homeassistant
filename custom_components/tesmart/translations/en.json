@@ -2,7 +2,8 @@
     "config": {
         "step": {
             "user": {
-                "description": "Add media switch",
+                "title": "Add media switch",
+                "description": "Enter connection details for this media switch.",
                 "data": {
                     "ip_address": "IP Address / Hostname",
                     "port": "Port"
@@ -13,7 +14,7 @@
                 }
             },
             "reconfigure": {
-                "title": "Change connection details",
+                "title": "Reconfigure media switch",
                 "description": "Update connection details for this media switch. Aliases, options, and entities are unchanged.",
                 "data": {
                     "ip_address": "IP Address / Hostname",
