@@ -1,0 +1,11 @@
+# Type checking configuration: https://pyrefly.org/en/docs/configuration/
+#
+# Without this file Pyrefly falls back to its `basic` preset, which skips
+# override checks. Keep `python-version` at the minimum Python version that the
+# pinned Home Assistant version requires.
+
+project-includes = ["custom_components", "tests", "tools"]
+python-version = "3.14"
+
+[errors]
+deprecated = "error"
