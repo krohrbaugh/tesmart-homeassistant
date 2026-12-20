@@ -44,6 +44,8 @@ SWITCH_IP_SHOWN = "10.0.0.20"
 DEVICE_NAME = "HDMI Switch"
 AREA_NAME = "Game Room"
 LED_TIMEOUT_SHOWN = "10s"
+# Input number => alias, set in the integration's options
+SOURCE_ALIASES_SHOWN = {"1": "AppleTV", "2": "PlayStation 5"}
 TIME_ZONE = "America/New_York"  # for Home Assistant and the browser
 
 CONFIGURATION_YAML = """\
@@ -314,6 +316,11 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str]:
             "area_id": area["area_id"],
         },
     )
+    # Saving the options reloads the entry, which would log every entity
+    # becoming "Unknown" in the device's Activity, so don't record it
+    await instance.rest("POST", "/api/services/recorder/disable")
+    await _set_source_aliases(instance, entry_id, media_player)
+    await instance.rest("POST", "/api/services/recorder/enable")
 
     # Set every configuration entity, so the device page shows their states
     # and some activity, rather than "unknown"
@@ -331,6 +338,33 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str]:
         },
     )
     return device_id, media_player
+
+
+async def _set_source_aliases(
+    instance: Instance, entry_id: str, media_player: str
+) -> None:
+    """Set source aliases in the options flow, then wait for the entry to reload."""
+    flow = await instance.rest(
+        "POST", "/api/config/config_entries/options/flow", json={"handler": entry_id}
+    )
+    result = await instance.rest(
+        "POST",
+        f"/api/config/config_entries/options/flow/{flow['flow_id']}",
+        json={"source_alias": SOURCE_ALIASES_SHOWN},
+    )
+    if result.get("type") != "create_entry":
+        msg = f"Options flow did not save the options: {result}"
+        raise RuntimeError(msg)
+
+    # Saving the options reloads the entry; wait until the aliases show
+    aliases = set(SOURCE_ALIASES_SHOWN.values())
+    async with asyncio.timeout(STARTUP_TIMEOUT_SEC):
+        while True:
+            with contextlib.suppress(aiohttp.ClientResponseError):
+                state = await instance.rest("GET", f"/api/states/{media_player}")
+                if aliases <= set(state["attributes"].get("source_list", [])):
+                    return
+            await asyncio.sleep(1)
 
 
 @contextlib.asynccontextmanager
@@ -400,7 +434,7 @@ async def _capture_source_select(
     dialog = page.locator("ha-more-info-dialog")
     await dialog.locator("#source-button").click()
     sources = dialog.locator("ha-picker-combo-box")
-    await sources.get_by_text("1", exact=True).wait_for()
+    await sources.get_by_text(SOURCE_ALIASES_SHOWN["1"], exact=True).wait_for()
     await _settle(page)
     await page.screenshot(
         path=path,
