@@ -2,26 +2,26 @@
     "config": {
         "step": {
             "user": {
-                "description": "Add media switch by IP or hostname",
+                "description": "Add media switch",
                 "data": {
-                    "ip_address": "IP Address",
+                    "ip_address": "IP Address / Hostname",
                     "port": "Port"
                 },
                 "data_description": {
                     "ip_address": "IP address, or hostname of device.",
-                    "port": "TCP port used to communicate with device."
+                    "port": "TCP port used to connect to device."
                 }
             },
             "reconfigure": {
-                "title": "Change device address",
-                "description": "Update the IP address or hostname, and port, of this media switch. Aliases, options and entities are kept.",
+                "title": "Change connection details",
+                "description": "Update connection details for this media switch. Aliases, options, and entities are unchanged.",
                 "data": {
-                    "ip_address": "IP Address",
+                    "ip_address": "IP Address / Hostname",
                     "port": "Port"
                 },
                 "data_description": {
                     "ip_address": "IP address, or hostname of device.",
-                    "port": "TCP port used to communicate with device."
+                    "port": "TCP port used to connect to device."
                 }
             }
         },
@@ -30,7 +30,7 @@
             "unknown": "Unknown error occurred."
         },
         "abort": {
-            "already_configured": "This device is already configured."
+            "already_configured": "Another device with these connection details is already configured."
         }
     },
     "options": {
