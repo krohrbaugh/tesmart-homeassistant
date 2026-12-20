@@ -24,15 +24,18 @@ fi
 # exits first. Signals sent to this script never reach a process started with
 # `devcontainer exec`, so without this, killing this script (rather than
 # pressing Ctrl+C in a terminal) would leave the process running in the
-# container. The process gets SIGTERM, which lets it shut down cleanly.
+# container. The process gets SIGTERM, which lets it shut down cleanly, and
+# this script waits for it to finish.
 #
 # Usage: devcontainer_exec_until_exit <pkill pattern> <command> [args...]
 devcontainer_exec_until_exit() {
   local pattern=$1
   shift
 
+  # Stop the process, then wait for it, so its shutdown output shows before
+  # the prompt returns. Press Ctrl+C again to stop waiting.
   # shellcheck disable=SC2064 # expand the pattern now
-  trap "devcontainer exec pkill -f '$pattern' >/dev/null 2>&1 || true" EXIT
+  trap "devcontainer exec pkill -f '$pattern' >/dev/null 2>&1 || true; wait" EXIT
   trap 'exit 130' INT TERM
 
   # In the background, so the traps run as soon as a signal arrives
