@@ -67,10 +67,6 @@ logger:
   default: warning
 """
 
-# Integrations that finishing onboarding sets up, so their requirements can be
-# installed before startup. Home Assistant installs any that are missing here.
-ONBOARDING_DOMAINS = ("google_translate", "met", "radio_browser", "shopping_list")
-
 STARTUP_TIMEOUT_SEC = 300
 UI_TIMEOUT_MS = 30_000
 VIEWPORT = {"width": 1280, "height": 1000}
@@ -127,7 +123,7 @@ async def _home_assistant(config_dir: Path) -> AsyncIterator[str]:
         str(TOOLS_DIR / "install_requirements.py"),
         "--config",
         str(config_dir),
-        *(arg for domain in ONBOARDING_DOMAINS for arg in ("--domain", domain)),
+        "--onboarding",
     )
 
     LOGGER.info("Starting Home Assistant on %s (log: %s)", url, log_path)
