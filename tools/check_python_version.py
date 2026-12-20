@@ -27,7 +27,10 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 DEVCONTAINER_PYTHON_FEATURE = "ghcr.io/devcontainers/features/python:1"
 README_PYTHON_PATTERN = re.compile(r"\[Python (?P<version>[0-9.]+)\+\]")
 TOOL_VERSIONS_PYTHON_PATTERN = re.compile(r"^python\s+(?P<version>\S+)", re.MULTILINE)
-WORKFLOW_LITERAL_PATTERN = re.compile(r"^\s*python-version:", re.MULTILINE)
+TOOL_VERSIONS = ".tool-versions"
+WORKFLOW_PYTHON_PATTERN = re.compile(
+    r"^\s*(?P<key>python-version(?:-file)?):\s*(?P<value>.*?)\s*$", re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,7 @@ def _read(path: str) -> str:
 
 
 def _tool_versions(minimum: Version) -> Mismatch | None:
-    path = ".tool-versions"
+    path = TOOL_VERSIONS
     expected = f"{minimum.major}.{minimum.minor}.x, at least {minimum}"
     match = TOOL_VERSIONS_PYTHON_PATTERN.search(_read(path))
     if match is None:
@@ -106,15 +109,17 @@ def _readme(minimum: Version) -> Mismatch | None:
 
 
 def _workflows() -> list[Mismatch]:
-    return [
-        Mismatch(
-            str(workflow.relative_to(PROJECT_DIR)),
-            "a literal python-version",
-            'python-version-file: ".tool-versions"',
-        )
-        for workflow in sorted((PROJECT_DIR / ".github" / "workflows").glob("*.yml"))
-        if WORKFLOW_LITERAL_PATTERN.search(workflow.read_text(encoding="utf-8"))
-    ]
+    expected = f'python-version-file: "{TOOL_VERSIONS}"'
+    mismatches: list[Mismatch] = []
+    for workflow in sorted((PROJECT_DIR / ".github" / "workflows").glob("*.yml")):
+        path = str(workflow.relative_to(PROJECT_DIR))
+        for match in WORKFLOW_PYTHON_PATTERN.finditer(
+            workflow.read_text(encoding="utf-8")
+        ):
+            key, value = match["key"], match["value"].strip("\"'")
+            if key != "python-version-file" or value != TOOL_VERSIONS:
+                mismatches.append(Mismatch(path, f"{key}: {value}", expected))
+    return mismatches
 
 
 def find_mismatches(minimum: Version) -> list[Mismatch]:
