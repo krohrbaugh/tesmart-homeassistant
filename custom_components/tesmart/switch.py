@@ -81,6 +81,7 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
         )
         self._attr_is_on = None
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Restore the last value sent to the device."""
         await super().async_added_to_hass()

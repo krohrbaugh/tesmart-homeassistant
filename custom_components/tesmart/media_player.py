@@ -105,6 +105,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         """State of the player."""
         return self._prop(TesmartApiStateKeys.STATE)
 
+    @override
     def select_source(self, source: str) -> None:
         """Select source by its alias or input number."""
         selected_source_id = next(
@@ -122,6 +123,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
             error_message = str(exception)
             raise HomeAssistantError(error_message) from exception
 
+    @override
     async def async_select_source(self, source: str) -> None:
         """Select input source."""
         await self.hass.async_add_executor_job(self.select_source, source)

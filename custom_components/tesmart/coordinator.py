@@ -1,7 +1,7 @@
 """DataUpdateCoordinator for TESmart integration."""
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.helpers.update_coordinator import (
@@ -48,6 +48,7 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
             ),
         )
 
+    @override
     async def _async_update_data(self) -> TesmartApiState:
         """Update device state."""
         try:
