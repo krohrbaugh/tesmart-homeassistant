@@ -5,6 +5,9 @@ It answers just enough of the protocol for the integration to set up and
 switch inputs. Run it on its own to point a development instance at it:
 
     python3 tools/fake_switch.py --port 5000 --inputs 16
+
+In the devcontainer, use `scripts/fake_switch` from the host instead, and add
+the integration with IP address 127.0.0.1 and port 5000.
 """
 
 import argparse
@@ -23,22 +26,12 @@ CMD_SWITCH_VIDEO = 0x01
 CMD_QUERY_ACTIVE_INPUT = 0x10
 CMD_CURRENT_ACTIVE_INPUT = 0x11
 
-
-class _Handler(socketserver.BaseRequestHandler):
-    """Handles one client connection, which may send several frames."""
-
-    server: FakeSwitch
-
-    @override
-    def handle(self) -> None:
-        buffer = b""
-        while chunk := self.request.recv(FRAME_SIZE):
-            buffer += chunk
-            while len(buffer) >= FRAME_SIZE:
-                frame, buffer = buffer[:FRAME_SIZE], buffer[FRAME_SIZE:]
-                reply = self.server.respond(frame)
-                if reply is not None:
-                    self.request.sendall(reply)
+# Settings the device accepts without replying
+SETTING_NAMES = {
+    0x02: "buzzer enabled",
+    0x03: "LED timeout (seconds)",
+    0x81: "input auto-detection",
+}
 
 
 class FakeSwitch(socketserver.ThreadingTCPServer):
@@ -71,10 +64,15 @@ class FakeSwitch(socketserver.ThreadingTCPServer):
         if command == CMD_SWITCH_VIDEO:
             # Real devices stay silent when asked for an input they don't have.
             if not 1 <= value <= self.inputs:
+                LOGGER.debug("Ignoring switch to missing input %d", value)
                 return None
             self.selected = value
-        elif command != CMD_QUERY_ACTIVE_INPUT:
-            # Buzzer, LED timeout and input detection settings: no reply.
+            LOGGER.info("Switched to input %d", value)
+        elif command == CMD_QUERY_ACTIVE_INPUT:
+            LOGGER.debug("Reporting input %d", self.selected)
+        else:
+            name = SETTING_NAMES.get(command, f"unknown command 0x{command:02x}")
+            LOGGER.info("Set %s: %d", name, value)
             return None
 
         return bytes(
@@ -93,15 +91,40 @@ class FakeSwitch(socketserver.ThreadingTCPServer):
         self.server_close()
 
 
+class _Handler(socketserver.BaseRequestHandler):
+    """Handles one client connection, which may send several frames."""
+
+    server: FakeSwitch
+
+    @override
+    def handle(self) -> None:
+        buffer = b""
+        while chunk := self.request.recv(FRAME_SIZE):
+            buffer += chunk
+            while len(buffer) >= FRAME_SIZE:
+                frame, buffer = buffer[:FRAME_SIZE], buffer[FRAME_SIZE:]
+                reply = self.server.respond(frame)
+                if reply is not None:
+                    self.request.sendall(reply)
+
+
 def main() -> None:
     """Run the fake switch in the foreground."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5000)
-    parser.add_argument("--inputs", type=int, default=16)
+    parser.add_argument(
+        "--inputs", type=int, default=16, choices=range(1, 17), metavar="1-16"
+    )
+    parser.add_argument(
+        "--verbose", action="store_true", help="Also log input status queries"
+    )
     args = parser.parse_args()
 
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s %(message)s",
+    )
     with FakeSwitch(args.host, args.port, args.inputs) as switch:
         LOGGER.info(
             "Fake %dx1 switch listening on %s:%d", args.inputs, args.host, switch.port

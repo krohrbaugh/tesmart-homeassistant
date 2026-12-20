@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#
+# Run a fake TESmart switch in the container, for testing without a real one
+#
+# Start the development instance with scripts/server, then add the integration
+# with IP address 127.0.0.1 and port 5000. Stop the switch with Ctrl+C.
+#
+# Options (passed through): --port, --inputs (1-16), --verbose
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/scripts/shared/common.sh"
+# shellcheck source=scripts/shared/devcontainer.sh
+source "$SHARED_ROOT/devcontainer.sh"
+
+# Start devcontainer (will no-op if already running)
+devcontainer up
+
+devcontainer exec scripts/container/fake_switch "$@"

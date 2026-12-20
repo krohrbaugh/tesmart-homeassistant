@@ -439,6 +439,7 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.getLogger("fake_switch").setLevel(logging.WARNING)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     asyncio.run(capture(args.output_dir))
     LOGGER.info("Done.")
