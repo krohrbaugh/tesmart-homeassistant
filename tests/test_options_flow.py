@@ -9,6 +9,7 @@ from homeassistant.components.media_player.const import (
     SERVICE_SELECT_SOURCE,
 )
 from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, CONF_SCAN_INTERVAL
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
@@ -57,6 +58,7 @@ async def test_options_flow_saves_names_and_interval(
     }
 
     await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
 
@@ -77,6 +79,9 @@ async def test_options_flow_saves_names_and_interval(
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_SCAN_INTERVAL] == expected_scan_interval
     assert config_entry.options[CONF_SOURCE_ALIAS] == expected_source_alias_map
+    # Saving reloads the entry, which sets up a new coordinator
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.runtime_data is not coordinator
     assert config_entry.runtime_data.update_interval == timedelta(seconds=10)
 
 

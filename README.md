@@ -128,6 +128,23 @@ the source list. Automations can select a source by number or alias.
 - **Polling interval:** (default: 30 seconds) Sets how frequently the device state is
 updated by Home Assistant.
 
+### Changing a device's address
+
+If a switch gets a new IP address, hostname or port, update it in place rather
+than removing and re-adding the device:
+
+1. In "Settings" -> "Devices & Services", click on the _TESmart_ integration.
+1. Open the device entry's ⋮ menu and choose "Reconfigure".
+1. Enter the new IP address (or hostname). The port is optional.
+
+    <img src="/assets/images/reconfigure.png" width="300">
+
+    **Figure 4:** Device reconfiguration form.
+
+1. Click "Submit". Home Assistant checks that it can reach the switch at the
+new address, then saves it and reloads the device. Aliases, the polling interval
+and entities are all kept, so automations keep working.
+
 ## Development workflow
 
 Project workflow scripts will create a Python virtual environment in `.venv` and

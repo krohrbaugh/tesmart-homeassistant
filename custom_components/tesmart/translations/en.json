@@ -11,6 +11,18 @@
                     "ip_address": "IP address, or hostname of device.",
                     "port": "TCP port used to communicate with device."
                 }
+            },
+            "reconfigure": {
+                "title": "Change device address",
+                "description": "Update the IP address or hostname, and port, of this media switch. Aliases, options and entities are kept.",
+                "data": {
+                    "ip_address": "IP Address",
+                    "port": "Port"
+                },
+                "data_description": {
+                    "ip_address": "IP address, or hostname of device.",
+                    "port": "TCP port used to communicate with device."
+                }
             }
         },
         "error": {
