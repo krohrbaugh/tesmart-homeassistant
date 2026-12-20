@@ -2,11 +2,35 @@
 #
 # Lint, format and type check code
 #
+# Usage: scripts/check [--all]
+#
+#   --all  Also check that the Python version settings match Home Assistant's
+#          minimum, and lint scripts even when scripts/ has no changes
+#
 set -e
 set -o pipefail
 
+all=false
+for arg in "$@"; do
+  case "$arg" in
+    --all) all=true ;;
+    *)
+      echo "Usage: scripts/check [--all]" >&2
+      exit 2
+      ;;
+  esac
+done
+
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
+
+# Check Python version settings first (with --all), since a wrong version can
+# make the other checks fail
+if [ "$all" = true ]; then
+  echo "python version: checking . . ."
+  python3 tools/check_python_version.py
+  echo
+fi
 
 # Lint Python
 echo "ruff: linting . . ."
@@ -22,12 +46,10 @@ echo
 echo "pyrefly: type checking . . ."
 pyrefly check
 
-# Lint scripts (if necessary)
-echo
+# Lint scripts (with --all, or if scripts/ has changes)
 scripts_dirty=$(git status --porcelain scripts/)
-if [ -n "$scripts_dirty" ]; then
+if [ "$all" = true ] || [ -n "$scripts_dirty" ]; then
+  echo
   echo "shellcheck: linting . . ."
   find scripts -type f ! -name "*.md" -exec shellcheck -x {} + && echo "Passed!"
-else
-  echo "shellcheck: skipped."
 fi

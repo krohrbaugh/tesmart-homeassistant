@@ -23,7 +23,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version-file: ".tool-versions"
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt
@@ -52,7 +52,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version-file: ".tool-versions"
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt
@@ -62,6 +62,9 @@ jobs:
         run: |
           python3 -m pip install -r requirements_common.txt
           python3 -m pip install -r requirements_dev.txt
+
+      - name: Check Python version settings
+        run: python3 tools/check_python_version.py
 
       - name: Type check
         run: python3 -m pyrefly check
@@ -78,7 +81,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version-file: ".tool-versions"
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt

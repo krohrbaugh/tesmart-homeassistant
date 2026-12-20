@@ -136,7 +136,8 @@ manage the development container using the `devcontainer` CLI (see below).
 To use the following scripts, ensure you have these prerequisites installed:
 
 - [Python 3.14.2+][python-install] (the minimum that the pinned Home Assistant
-  version requires; the devcontainer and CI use the same version)
+  version requires; `.tool-versions` sets it for asdf and CI, and
+  `scripts/check --all` checks that every setting agrees)
 - [docker][docker-install]
 - [jq][jq-install]
 - [devcontainer CLI][devcontainer-install]
@@ -161,6 +162,9 @@ scripts/test
 
 # Lint, format and type check
 scripts/check
+
+# Also check Python version settings and lint scripts (CI always runs both)
+scripts/check --all
 
 # Recapture the screenshots in assets/images (runs in container)
 scripts/screenshots
