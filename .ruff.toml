@@ -1,5 +1,7 @@
 # The contents of this file is based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
 
+# The minimum Python version that the pinned Home Assistant version requires
+# (tools/check_python_version.py checks it)
 target-version = "py314"
 
 [lint]

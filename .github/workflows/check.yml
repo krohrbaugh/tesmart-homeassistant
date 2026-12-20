@@ -23,7 +23,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version-file: ".tool-versions"
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt
@@ -52,7 +52,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version-file: ".tool-versions"
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt
@@ -66,6 +66,9 @@ jobs:
       - name: Type check
         run: python3 -m pyrefly check
 
+      - name: Check Python version settings
+        run: python3 tools/check_python_version.py
+
   codespell:
     name: "Spelling"
     runs-on: "ubuntu-latest"
@@ -78,7 +81,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version-file: ".tool-versions"
           cache: "pip"
           cache-dependency-path: |
             requirements_common.txt

@@ -31,7 +31,13 @@
   ],
   "packageRules": [
     {
-      "description": "pytest-homeassistant pins an exact Home Assistant version, so it, homeassistant and the hacs.json minimum must be upgraded together",
+      "description": "The pinned homeassistant's minimum Python (its Requires-Python) sets the project's Python version, not the newest Python release, so only patch updates are allowed",
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "pytest-homeassistant pins an exact Home Assistant version, so it, homeassistant and the hacs.json minimum must be upgraded together. If homeassistant raises its minimum Python (Requires-Python), also update .tool-versions, .devcontainer.json, .ruff.toml, pyrefly.toml and README.md: tools/check_python_version.py fails until they agree",
       "matchPackageNames": ["homeassistant", "pytest-homeassistant"],
       "groupName": "Home Assistant"
     },
