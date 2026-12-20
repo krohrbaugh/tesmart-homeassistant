@@ -9,7 +9,7 @@ from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT
 from pytest_homeassistant.common import MockConfigEntry
 from teeheesmart.media_switch import MediaSwitch
 
-from custom_components.tesmart.const import DOMAIN
+from custom_components.tesmart.const import DOMAIN, NAME
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -79,7 +79,19 @@ def mock_get_media_switch(fake_switch: FakeMediaSwitch) -> Generator[MagicMock]:
 
 @pytest.fixture
 def config_entry(hass: HomeAssistant) -> MockConfigEntry:
-    """Return a config entry for a switch at 10.0.0.5."""
+    """Return a config entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=NAME,
+        data={CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def legacy_config_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Return an entry created before the name was removed from the config flow."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Desk KVM",

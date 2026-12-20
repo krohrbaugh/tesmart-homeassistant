@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from .conftest import FakeMediaSwitch
 
 
-ENTITY_ID = "media_player.desk_kvm"
+ENTITY_ID = "media_player.tesmart"
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 

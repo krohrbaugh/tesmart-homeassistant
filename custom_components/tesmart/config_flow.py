@@ -7,7 +7,6 @@ import probatio
 from homeassistant import config_entries
 from homeassistant.const import (
     CONF_IP_ADDRESS,
-    CONF_NAME,
     CONF_PORT,
 )
 from homeassistant.core import callback
@@ -18,7 +17,7 @@ from .api import (
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, NAME
 from .options_flow import TesmartOptionsFlow
 
 if TYPE_CHECKING:
@@ -27,9 +26,6 @@ if TYPE_CHECKING:
 
 CONFIG_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_NAME): selector.TextSelector(
-            selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
-        ),
         probatio.Required(CONF_IP_ADDRESS): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
         ),
@@ -46,20 +42,17 @@ CONFIG_SCHEMA = probatio.Schema(
 class TesmartConfigData:
     """Configuration input data class."""
 
-    name: str
     ip_address: str
     port: int | None
 
-    def __init__(self, name: str, ip_address: str, port: Number | None) -> None:
+    def __init__(self, ip_address: str, port: Number | None) -> None:
         """Initialize and validate input values."""
-        self.name = name
         self.ip_address = ip_address.strip()
         self.port = probatio.Coerce(int)(port) if port is not None else None
 
     def to_mapping(self) -> dict[str, Any]:
         """Convert to a dictionary mapping."""
         return {
-            CONF_NAME: self.name,
             CONF_IP_ADDRESS: self.ip_address,
             CONF_PORT: self.port,
         }
@@ -88,7 +81,6 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             config_data = TesmartConfigData(
-                name=user_input[CONF_NAME],
                 ip_address=user_input[CONF_IP_ADDRESS],
                 port=user_input.get(CONF_PORT),
             )
@@ -107,7 +99,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
             if not errors:
                 return self.async_create_entry(
-                    title=config_data.name,
+                    title=NAME,
                     data=config_data.to_mapping(),
                 )
 
@@ -122,7 +114,6 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     async def _test_connection(self, config_data: TesmartConfigData) -> bool:
         """Validate device connection details."""
         client = TesmartApiClient(
-            name=config_data.name,
             ip_address=config_data.ip_address,
             port=config_data.port,
         )

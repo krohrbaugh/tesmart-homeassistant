@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#
+# Capture the README screenshots in assets/images, from within the container
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/scripts/shared/common.sh"
+# shellcheck source=scripts/shared/devcontainer.sh
+source "$SHARED_ROOT/devcontainer.sh"
+
+# Start devcontainer (will no-op if already running)
+devcontainer up
+
+devcontainer exec scripts/container/screenshots "$@"

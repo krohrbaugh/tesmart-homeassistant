@@ -18,5 +18,5 @@ source "$SHARED_ROOT/devcontainer.sh"
 # Start devcontainer (will no-op if already running)
 devcontainer up
 
-# Start shell
-devcontainer exec scripts/container/server
+# Start Home Assistant, and stop it if this script is stopped
+devcontainer_exec_until_exit "hass --config" scripts/container/server

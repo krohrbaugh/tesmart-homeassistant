@@ -84,15 +84,18 @@ to create it.
 1. In the HA UI go to "Settings" -> "Devices & Services", then click "+ Add
 Integration" and search for "TESmart"
 1. Click on _TESmart_, and the device configuration form appears.
-1. Fill out the form, providing a name for the TESmart switch, and the IP address
-you configured for it.
+1. Fill out the form with the IP address (or hostname) you configured for the
+TESmart switch. The port is optional.
 
     <img src="/assets/images/configure.png" width="300">
 
     **Figure 1:** New device configuration form.
 
-1. Click "Submit" to create the device. If successful, HA will ask what Area to assign the
-device to.
+1. Click "Submit" to create the device. If successful, HA shows a dialog where you
+can name the device and assign it to an Area. Entity IDs are generated from these,
+so a switch named "KVM" in the "Office" area becomes `media_player.office_kvm`.
+1. The integration entry is titled _TESmart_. To tell several switches apart on
+the integration's page, rename an entry from its menu.
 
 ## Device operation
 
@@ -104,11 +107,11 @@ information page.
 
     **Figure 2:** Configured device information page.
 
-1. Click on the device name under the "Controls" section to show the source
-selection dialog. Select an input from the list and confirm that your switch
-changed inputs.
+1. Click on the device name under the "Controls" section to show the device
+dialog. Click the source button, select an input from the list and confirm that
+your switch changed inputs.
 
-    <img src="/assets/images/source_select.png" width="450">
+    <img src="/assets/images/source_select.png" width="300">
 
     **Figure 3:** Device source selection interface.
 
@@ -158,11 +161,18 @@ scripts/test
 # Lint and format
 scripts/lint
 
+# Recapture the screenshots in assets/images (runs in container)
+scripts/screenshots
+
 # Shell in container
 scripts/console
 
 # Run Home Assistant instance in container => https://localhost:8123
 scripts/server
+
+# Run a fake switch in container, for testing without a real one; add it to
+# Home Assistant with IP address 127.0.0.1 and port 5000
+scripts/fake_switch
 
 # Rebuild devcontainer (required after editing .devcontainer.json)
 scripts/rebuild

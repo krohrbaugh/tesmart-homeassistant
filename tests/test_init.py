@@ -10,6 +10,9 @@ from homeassistant.components.media_player.const import (
 from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.helpers import device_registry as dr
+
+from custom_components.tesmart.const import DOMAIN
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
@@ -20,7 +23,7 @@ if TYPE_CHECKING:
     from .conftest import FakeMediaSwitch
 
 
-ENTITY_ID = "media_player.desk_kvm"
+ENTITY_ID = "media_player.tesmart"
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
@@ -42,6 +45,25 @@ async def test_setup_and_unload(
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_legacy_entry_with_stored_name_loads(
+    hass: HomeAssistant, legacy_config_entry: MockConfigEntry
+) -> None:
+    """An entry created with a name in its data loads without a migration."""
+    assert await hass.config_entries.async_setup(legacy_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert legacy_config_entry.state is ConfigEntryState.LOADED
+    state = hass.states.get("media_player.desk_kvm")
+    assert state is not None
+    assert state.state == STATE_ON
+
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, legacy_config_entry.entry_id), legacy_config_entry.entry_id
+    )
+    assert device is not None
+    assert device.name == "Desk KVM"
 
 
 async def test_setup_retries_when_offline(
