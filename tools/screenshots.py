@@ -43,12 +43,14 @@ SWITCH_INPUTS = 16
 SWITCH_IP_SHOWN = "10.0.0.20"
 DEVICE_NAME = "HDMI Switch"
 AREA_NAME = "Game Room"
+LED_TIMEOUT_SHOWN = "10s"
+TIME_ZONE = "America/New_York"  # for Home Assistant and the browser
 
 CONFIGURATION_YAML = """\
 homeassistant:
   name: Home
   unit_system: us_customary
-  time_zone: America/New_York
+  time_zone: {time_zone}
   country: US
   language: en
 
@@ -102,7 +104,9 @@ def _free_port() -> int:
 
 
 def _write_config(config_dir: Path, port: int) -> None:
-    (config_dir / "configuration.yaml").write_text(CONFIGURATION_YAML.format(port=port))
+    (config_dir / "configuration.yaml").write_text(
+        CONFIGURATION_YAML.format(port=port, time_zone=TIME_ZONE)
+    )
     custom_components = config_dir / "custom_components"
     custom_components.mkdir()
     (custom_components / "tesmart").symlink_to(
@@ -295,12 +299,12 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str]:
     device_id = next(
         device["id"] for device in devices if entry_id in device["config_entries"]
     )
-    entity_id = next(
+    entity_ids = [
         entity["entity_id"]
         for entity in entities
         if entity["config_entry_id"] == entry_id
-        and entity["entity_id"].startswith("media_player.")
-    )
+    ]
+    media_player = next(e for e in entity_ids if e.startswith("media_player."))
     await _websocket(
         instance,
         {
@@ -310,7 +314,23 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str]:
             "area_id": area["area_id"],
         },
     )
-    return device_id, entity_id
+
+    # Set every configuration entity, so the device page shows their states
+    # and some activity, rather than "unknown"
+    await instance.rest(
+        "POST",
+        "/api/services/switch/turn_off",
+        json={"entity_id": [e for e in entity_ids if e.startswith("switch.")]},
+    )
+    await instance.rest(
+        "POST",
+        "/api/services/select/select_option",
+        json={
+            "entity_id": [e for e in entity_ids if e.startswith("select.")],
+            "option": LED_TIMEOUT_SHOWN,
+        },
+    )
+    return device_id, media_player
 
 
 @contextlib.asynccontextmanager
@@ -328,7 +348,10 @@ async def _browser_page(instance: Instance) -> AsyncIterator[Page]:
         browser = await playwright.chromium.launch()
         try:
             context = await browser.new_context(
-                viewport=VIEWPORT, color_scheme="dark", device_scale_factor=2
+                viewport=VIEWPORT,
+                color_scheme="dark",
+                device_scale_factor=2,
+                timezone_id=TIME_ZONE,
             )
             context.set_default_timeout(UI_TIMEOUT_MS)
             # Same shape the frontend stores after a login
@@ -364,7 +387,9 @@ async def _capture_device_info(
     await page.goto(f"{url}/config/devices/device/{device_id}")
     await page.get_by_text(f"{SWITCH_INPUTS}x1 Media Switch").wait_for()
     await _settle(page)
-    await page.locator("ha-config-device-page div.container").screenshot(path=path)
+    # The page layout; cards can contain containers of their own
+    layout = page.locator("ha-config-device-page div.container").first
+    await layout.screenshot(path=path)
 
 
 async def _capture_source_select(
