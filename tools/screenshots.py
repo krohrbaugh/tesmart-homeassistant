@@ -68,6 +68,7 @@ logger:
 """
 
 STARTUP_TIMEOUT_SEC = 300
+LOG_TAIL_LINES = 40
 UI_TIMEOUT_MS = 30_000
 VIEWPORT = {"width": 1280, "height": 1000}
 
@@ -137,16 +138,33 @@ async def _home_assistant(config_dir: Path) -> AsyncIterator[str]:
             stderr=asyncio.subprocess.STDOUT,
         )
         try:
-            await _wait_until_up(url, process)
+            try:
+                await _wait_until_up(url, process)
+            except RuntimeError as err:
+                # The log is deleted with the temporary directory, so show it now
+                msg = f"{err}\nLast lines of the Home Assistant log:\n{_tail(log_path)}"
+                raise RuntimeError(msg) from err
             yield url
         finally:
-            process.terminate()
-            try:
-                async with asyncio.timeout(30):
-                    await process.wait()
-            except TimeoutError:
-                process.kill()
+            await _stop(process)
+
+
+async def _stop(process: asyncio.subprocess.Process) -> None:
+    """Stop a process unless it has already exited."""
+    if process.returncode is not None:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        process.terminate()
+        try:
+            async with asyncio.timeout(30):
                 await process.wait()
+        except TimeoutError:
+            process.kill()
+            await process.wait()
+
+
+def _tail(path: Path, lines: int = LOG_TAIL_LINES) -> str:
+    return "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
 
 
 async def _run(*args: str) -> None:
@@ -159,16 +177,29 @@ async def _run(*args: str) -> None:
 
 async def _wait_until_up(url: str, process: asyncio.subprocess.Process) -> None:
     async with aiohttp.ClientSession() as session:
-        async with asyncio.timeout(STARTUP_TIMEOUT_SEC):
-            while True:
-                if process.returncode is not None:
-                    msg = "Home Assistant exited during startup; see its log."
-                    raise RuntimeError(msg)
-                with contextlib.suppress(aiohttp.ClientError):
-                    async with session.get(f"{url}/api/onboarding") as response:
-                        if response.status == 200:  # noqa: PLR2004
-                            return
-                await asyncio.sleep(1)
+        try:
+            async with asyncio.timeout(STARTUP_TIMEOUT_SEC):
+                await _poll_until_up(session, url, process)
+        except TimeoutError as err:
+            msg = f"Home Assistant did not start within {STARTUP_TIMEOUT_SEC}s."
+            raise RuntimeError(msg) from err
+
+
+async def _poll_until_up(
+    session: aiohttp.ClientSession, url: str, process: asyncio.subprocess.Process
+) -> None:
+    while True:
+        if process.returncode is not None:
+            msg = (
+                "Home Assistant exited during startup "
+                f"(exit code {process.returncode})."
+            )
+            raise RuntimeError(msg)
+        with contextlib.suppress(aiohttp.ClientError):
+            async with session.get(f"{url}/api/onboarding") as response:
+                if response.status == 200:  # noqa: PLR2004
+                    return
+        await asyncio.sleep(1)
 
 
 async def _onboard(url: str, session: aiohttp.ClientSession) -> Instance:
