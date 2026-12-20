@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Format and lint code
+# Lint, format and type check code
 #
 set -e
 set -o pipefail

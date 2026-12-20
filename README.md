@@ -160,7 +160,7 @@ scripts/setup
 scripts/test
 
 # Lint, format and type check
-scripts/lint
+scripts/check
 
 # Recapture the screenshots in assets/images (runs in container)
 scripts/screenshots

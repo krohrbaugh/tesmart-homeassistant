@@ -1,4 +1,4 @@
-name: Lint
+name: Check
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
           python3 -m pip install -r requirements_common.txt
           python3 -m pip install -r requirements_lint.txt
 
-      - name: Lint
+      - name: Check
         run: python3 -m ruff check .
 
       - name: Format
