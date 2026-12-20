@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant import bootstrap, loader, requirements
 from homeassistant import config as conf_util
+from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
@@ -30,12 +31,21 @@ CONFIG_ENTRIES_FILE = Path(".storage") / "core.config_entries"
 
 
 def _config_entry_domains(config_dir: Path) -> set[str]:
-    """Domains of config entries created by earlier runs, if any."""
+    """
+    Domains of config entries created by earlier runs, if any.
+
+    Like Home Assistant, skips disabled and ignored entries, which it doesn't
+    set up.
+    """
     path = config_dir / CONFIG_ENTRIES_FILE
     if not path.exists():
         return set()
     entries = json.loads(path.read_text())["data"]["entries"]
-    return {entry["domain"] for entry in entries}
+    return {
+        entry["domain"]
+        for entry in entries
+        if not entry.get("disabled_by") and entry.get("source") != SOURCE_IGNORE
+    }
 
 
 async def install_requirements(
@@ -59,6 +69,9 @@ async def install_requirements(
                 await requirements.async_get_integration_with_requirements(hass, domain)
             except loader.IntegrationNotFound:
                 LOGGER.warning("Skipping unknown integration: %s", domain)
+            except requirements.RequirementsNotFound as err:
+                # Leave it to Home Assistant, which fails just that integration
+                LOGGER.warning("Skipping %s: %s", domain, err)
     finally:
         await hass.async_stop(force=True)
 
