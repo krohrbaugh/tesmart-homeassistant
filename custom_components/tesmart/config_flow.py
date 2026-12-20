@@ -72,6 +72,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """Return the options flow."""
         return TesmartOptionsFlow()
 
+    @override
     async def async_step_user(
         self,
         user_input: dict[str, Any] | None = None,

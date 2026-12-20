@@ -1,7 +1,7 @@
 """DataUpdateCoordinator for TESmart integration."""
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.helpers.update_coordinator import (
@@ -25,7 +25,8 @@ if TYPE_CHECKING:
 class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     """Class to manage fetching data from devices."""
 
-    config_entry: ConfigEntry
+    # Home Assistant pattern: narrows the base class's `ConfigEntry | None`
+    config_entry: ConfigEntry  # pyrefly: ignore[bad-override-mutable-attribute]
 
     def __init__(
         self,
@@ -47,6 +48,7 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
             ),
         )
 
+    @override
     async def _async_update_data(self) -> TesmartApiState:
         """Update device state."""
         try:

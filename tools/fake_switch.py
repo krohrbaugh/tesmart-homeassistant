@@ -14,7 +14,7 @@ import argparse
 import logging
 import socketserver
 import threading
-from typing import ClassVar, Self, override
+from typing import Self, override
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,8 +37,8 @@ SETTING_NAMES = {
 class FakeSwitch(socketserver.ThreadingTCPServer):
     """In-memory switch with a fixed number of inputs."""
 
-    allow_reuse_address: ClassVar[bool] = True
-    daemon_threads: ClassVar[bool] = True
+    allow_reuse_address = True
+    daemon_threads = True
 
     def __init__(
         self, host: str = "127.0.0.1", port: int = 0, inputs: int = 16
@@ -94,7 +94,8 @@ class FakeSwitch(socketserver.ThreadingTCPServer):
 class _Handler(socketserver.BaseRequestHandler):
     """Handles one client connection, which may send several frames."""
 
-    server: FakeSwitch
+    # Narrows the base class's BaseServer; this handler only serves FakeSwitch
+    server: FakeSwitch  # pyrefly: ignore[bad-override-mutable-attribute]
 
     @override
     def handle(self) -> None:

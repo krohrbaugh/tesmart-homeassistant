@@ -16,8 +16,8 @@
             "extensions": [
                 "charliermarsh.ruff",
                 "github.vscode-pull-request-github",
+                "meta.pyrefly",
                 "ms-python.python",
-                "ms-python.vscode-pylance",
                 "ryanluker.vscode-coverage-gutters",
                 "timonwong.shellcheck"
             ],
@@ -28,8 +28,8 @@
                 "editor.formatOnSave": true,
                 "editor.formatOnType": false,
                 "files.trimTrailingWhitespace": true,
-                "python.analysis.typeCheckingMode": "basic",
                 "python.analysis.autoImportCompletions": true,
+                "python.languageServer": "None",
                 "[python]": {
                     "editor.defaultFormatter": "charliermarsh.ruff"
                 }
@@ -39,7 +39,7 @@
     "remoteUser": "vscode",
     "features": {
         "ghcr.io/devcontainers/features/python:1": {
-            "version": "3.15"
+            "version": "3.14"
         },
         "ghcr.io/devcontainers-extra/features/apt-packages:1": {
             "packages": "ffmpeg,libturbojpeg0,libpcap-dev"

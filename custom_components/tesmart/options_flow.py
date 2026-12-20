@@ -178,7 +178,7 @@ class TesmartOptionsFlow(config_entries.OptionsFlow):
             suggested_values if suggested_values is not None else {}
         )
         source_alias_map: Mapping[str, str] = suggested_vals.get(CONF_SOURCE_ALIAS, {})
-        source_alias_fields: Mapping[Any, Any] = {}
+        source_alias_fields: dict[Any, Any] = {}
         for source_id in range(1, source_count + 1):
             alias_key = str(source_id)
             suggested_value = source_alias_map.get(alias_key)

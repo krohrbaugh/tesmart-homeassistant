@@ -1,6 +1,6 @@
 """Select platform entity implementation."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
@@ -71,7 +71,8 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
     ) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
-        self.entity_description = entity_description
+        # Home Assistant pattern: narrows the entity description type
+        self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
         self._attr_name = (
             entity_description.name
             if isinstance(entity_description.name, str)
@@ -82,6 +83,7 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
         )
         self._attr_current_option = None
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Restore the last value sent to the device."""
         await super().async_added_to_hass()
@@ -89,6 +91,7 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
         if last_state is not None and last_state.state in LED_TIMEOUT_OPTIONS:
             self._attr_current_option = last_state.state
 
+    @override
     def select_option(self, option: str) -> None:
         """Select an option."""
         if option not in LED_TIMEOUT_OPTIONS:
@@ -101,6 +104,7 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
             raise HomeAssistantError(error_message) from exception
         self._attr_current_option = option
 
+    @override
     async def async_select_option(self, option: str) -> None:
         """Asynchronously select an option."""
         await self.hass.async_add_executor_job(self.select_option, option)

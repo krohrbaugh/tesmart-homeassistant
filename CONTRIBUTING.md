@@ -17,7 +17,7 @@ Pull requests are the best way to propose changes to the codebase.
 
 1. Fork the repo and create your branch from `main`.
 2. If you've changed something, update the documentation.
-3. Make sure your code lints (using `scripts/lint`).
+3. Make sure your code lints and type checks (using `scripts/check`).
 4. Make sure the existing unit tests pass (using `scripts/test`).
 5. Add new unit tests for your feature.
 6. Open a pull request!
@@ -50,7 +50,9 @@ People *love* thorough bug reports. I'm not even kidding.
 
 ## Use a Consistent Coding Style
 
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
+Use [ruff](https://docs.astral.sh/ruff/) to lint and format the code, and
+[Pyrefly](https://pyrefly.org/) to type check it. `scripts/check` runs both,
+and so does the Check workflow on every pull request.
 
 ## Test your code modification
 
