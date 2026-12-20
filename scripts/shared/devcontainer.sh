@@ -32,10 +32,8 @@ devcontainer_exec_until_exit() {
   local pattern=$1
   shift
 
-  # Stop the process, then wait for it, so its shutdown output shows before
-  # the prompt returns. Press Ctrl+C again to stop waiting.
   # shellcheck disable=SC2064 # expand the pattern now
-  trap "devcontainer exec pkill -f '$pattern' >/dev/null 2>&1 || true; wait" EXIT
+  trap "_devcontainer_stop '$pattern'" EXIT
   trap 'exit 130' INT TERM
 
   # In the background, so the traps run as soon as a signal arrives, and in
@@ -46,4 +44,15 @@ devcontainer_exec_until_exit() {
   devcontainer exec "$@" </dev/null &
   set +m
   wait $!
+}
+
+# Stop processes matching a pattern in the container, then wait for them, so
+# their shutdown output shows before the prompt returns. Press Ctrl+C again to
+# stop waiting; the pkill runs in its own process group, so it still goes
+# through and the process still stops.
+_devcontainer_stop() {
+  set -m
+  devcontainer exec pkill -f "$1" </dev/null >/dev/null 2>&1 &
+  set +m
+  wait
 }
