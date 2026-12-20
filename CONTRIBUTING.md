@@ -54,6 +54,11 @@ Use [ruff](https://docs.astral.sh/ruff/) to lint and format the code, and
 [Pyrefly](https://pyrefly.org/) to type check it. `scripts/check` runs both,
 and so does the Check workflow on every pull request.
 
+The project's Python version follows the minimum that the pinned Home Assistant
+version requires. `scripts/check --all` also checks that `.tool-versions`,
+`.devcontainer.json`, `.ruff.toml`, `pyrefly.toml` and `README.md` agree with
+it, and lints the scripts; the Check workflow always runs both.
+
 ## Test your code modification
 
 This custom component is based on [integration_blueprint

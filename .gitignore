@@ -12,7 +12,6 @@ env/
 # misc
 .coverage
 .envrc
-.tool-versions
 .vscode
 coverage.xml
 .ruff_cache
