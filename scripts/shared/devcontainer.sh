@@ -15,11 +15,6 @@ if ! command -v devcontainer >/dev/null 2>&1; then
   exit 2
 fi
 
-if ! command -v jq >/dev/null 2>&1; then
-  echo "ERROR: jq CLI not installed."
-  exit 3
-fi
-
 # Run a command in the container until it exits, and stop it if this script
 # exits first. Signals sent to this script never reach a process started with
 # `devcontainer exec`, so without this, killing this script (rather than
