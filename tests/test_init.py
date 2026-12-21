@@ -162,6 +162,9 @@ async def test_device_recovers_after_going_offline(
     }
     assert ENTITY_ID in entity_ids
     assert len(entity_ids) > 1
+    entity_state = hass.states.get(ENTITY_ID)
+    assert entity_state is not None
+    assert entity_state.attributes["source"] == "1"
 
     fake_switch.offline = True
     await _advance_to_next_poll(hass)
