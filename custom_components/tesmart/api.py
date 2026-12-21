@@ -13,7 +13,7 @@ from typing import (
 from homeassistant.components.media_player.const import MediaPlayerState
 from teeheesmart import MediaSwitch, get_media_switch
 
-from .const import LOGGER
+from .const import CONF_SOURCE_COUNT_MAX, LOGGER
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -66,10 +66,18 @@ class TesmartApiClient:
         self,
         ip_address: str,
         port: int | None = None,
+        input_count: int | None = None,
     ) -> None:
-        """Initialize client."""
+        """
+        Initialize client.
+
+        `input_count` is the number of inputs, if already known. Passing it
+        skips detection, which visibly switches the connected displays. A
+        value outside the supported range is ignored, and detection runs.
+        """
         self._ip_address = ip_address
         self._port = port
+        self._known_input_count = self._valid_input_count(input_count)
 
         self.__device: MediaSwitch | None = None
         self._attr_device_url: str | None = None
@@ -172,14 +180,34 @@ class TesmartApiClient:
     @property
     def _device(self) -> MediaSwitch:
         if self.__device is None:
-            self.__device = self._device_io(get_media_switch, self._device_url)
+            self.__device = self._device_io(
+                get_media_switch,
+                self._device_url,
+                input_count=self._known_input_count,
+            )
 
         return self.__device
 
-    def _device_io(self, target: Callable[..., _T], *args: Any) -> _T:
+    @staticmethod
+    def _valid_input_count(input_count: int | None) -> int | None:
+        if input_count is None:
+            return None
+        if (
+            isinstance(input_count, int)
+            and not isinstance(input_count, bool)
+            and 1 <= input_count <= CONF_SOURCE_COUNT_MAX
+        ):
+            return input_count
+        LOGGER.warning(
+            "Ignoring saved input count %r; detecting it from the device instead",
+            input_count,
+        )
+        return None
+
+    def _device_io(self, target: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
         """Wrap all I/O operations so that errors are translated correctly."""
         try:
-            result = target(*args)
+            result = target(*args, **kwargs)
         except OSError as exception:
             # Timeouts, refused connections, unreachable hosts, and DNS failures
             error_message = (

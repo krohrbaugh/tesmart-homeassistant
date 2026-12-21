@@ -17,7 +17,7 @@ from .api import (
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
 )
-from .const import DOMAIN, LOGGER, NAME
+from .const import CONF_INPUT_COUNT, DOMAIN, LOGGER, NAME
 from .options_flow import TesmartOptionsFlow
 
 if TYPE_CHECKING:
@@ -44,17 +44,21 @@ class TesmartConfigData:
 
     ip_address: str
     port: int | None
+    # Detected by the connection test, so later connections can skip detection
+    input_count: int | None
 
     def __init__(self, ip_address: str, port: Number | None) -> None:
         """Initialize and validate input values."""
         self.ip_address = ip_address.strip()
         self.port = probatio.Coerce(int)(port) if port is not None else None
+        self.input_count = None
 
     def to_mapping(self) -> dict[str, Any]:
         """Convert to a dictionary mapping."""
         return {
             CONF_IP_ADDRESS: self.ip_address,
             CONF_PORT: self.port,
+            CONF_INPUT_COUNT: self.input_count,
         }
 
 
@@ -138,7 +142,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._async_abort_entries_match({CONF_IP_ADDRESS: config_data.ip_address})
 
         try:
-            await self._test_connection(config_data)
+            config_data.input_count = await self._test_connection(config_data)
         except TesmartApiClientCommunicationError as exception:
             LOGGER.error(exception)
             errors["base"] = "connection"
@@ -148,15 +152,21 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return config_data, errors
 
-    async def _test_connection(self, config_data: TesmartConfigData) -> bool:
-        """Validate device connection details."""
+    async def _test_connection(self, config_data: TesmartConfigData) -> int | None:
+        """
+        Validate device connection details and return the input count.
+
+        Always detects the input count, since a new or changed address may be a
+        different switch. Returns `None` if detection found no inputs, so that
+        setup detects again.
+        """
         client = TesmartApiClient(
             ip_address=config_data.ip_address,
             port=config_data.port,
         )
         return await self.hass.async_add_executor_job(self._api_connect, client)
 
-    def _api_connect(self, client: TesmartApiClient) -> bool:
+    def _api_connect(self, client: TesmartApiClient) -> int | None:
         # Synchronous call; wrap in `hass.async_add_executor_job`
         client.refresh_state()
-        return client.is_connected
+        return client.input_count or None

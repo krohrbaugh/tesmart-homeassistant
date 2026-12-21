@@ -1,7 +1,7 @@
 """Tests for the TESmart config flow."""
 
 from typing import TYPE_CHECKING
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pytest
 from homeassistant import config_entries
@@ -11,7 +11,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.tesmart.const import CONF_SOURCE_ALIAS, DOMAIN, NAME
+from custom_components.tesmart.const import (
+    CONF_INPUT_COUNT,
+    CONF_SOURCE_ALIAS,
+    DOMAIN,
+    NAME,
+)
 
 if TYPE_CHECKING:
     from typing import Any
@@ -21,6 +26,7 @@ if TYPE_CHECKING:
 
 
 USER_INPUT = {CONF_IP_ADDRESS: " 10.0.0.5 ", CONF_PORT: 5000.0}
+DETECTED = 4  # Inputs on the fake switch
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
@@ -29,7 +35,7 @@ async def test_user_flow_creates_entry(
     hass: HomeAssistant,
     mock_get_media_switch: MagicMock,
 ) -> None:
-    """A reachable device creates a `TESmart` entry with only host and port."""
+    """A reachable device creates a `TESmart` entry with its address and inputs."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -51,11 +57,37 @@ async def test_user_flow_creates_entry(
     assert result_data == {
         CONF_IP_ADDRESS: "10.0.0.5",
         CONF_PORT: 5000,
+        CONF_INPUT_COUNT: DETECTED,
     }
     result_port = result_data.get(CONF_PORT)
     assert isinstance(result_port, int)
 
-    mock_get_media_switch.assert_called_once_with("tcp://10.0.0.5:5000")
+    # The connection test detects the input count
+    mock_get_media_switch.assert_called_once_with(
+        "tcp://10.0.0.5:5000", input_count=None
+    )
+
+
+async def test_adding_device_detects_inputs_once(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """The setup that follows the connection test reuses its input count."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    await hass.async_block_till_done()
+
+    entry = result.get("result")
+    assert entry is not None
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+    assert mock_get_media_switch.call_args_list == [
+        call("tcp://10.0.0.5:5000", input_count=None),
+        call("tcp://10.0.0.5:5000", input_count=DETECTED),
+    ]
 
 
 async def test_user_flow_connection_error(
@@ -245,15 +277,43 @@ async def test_reconfigure_flow_updates_host_and_port(
 
     assert result.get("type") is FlowResultType.ABORT
     assert result.get("reason") == "reconfigure_successful"
-    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.9", CONF_PORT: 5001}
+    assert config_entry.data == {
+        CONF_IP_ADDRESS: "10.0.0.9",
+        CONF_PORT: 5001,
+        CONF_INPUT_COUNT: DETECTED,
+    }
     assert isinstance(config_entry.data[CONF_PORT], int)
     assert config_entry.title == NAME
 
     # Reloaded: a new coordinator, whose client connects to the new address
     assert config_entry.state is config_entries.ConfigEntryState.LOADED
     assert config_entry.runtime_data is not coordinator
-    assert mock_get_media_switch.call_count == 2  # noqa: PLR2004 - test, then setup
-    mock_get_media_switch.assert_called_with("tcp://10.0.0.9:5001")
+    # The test detects the input count, and setup reuses it
+    assert mock_get_media_switch.call_args_list == [
+        call("tcp://10.0.0.9:5001", input_count=None),
+        call("tcp://10.0.0.9:5001", input_count=DETECTED),
+    ]
+
+
+async def test_reconfigure_flow_detects_inputs_again(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """The new address may be a different switch, so its inputs are detected."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=NAME,
+        data={CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000, CONF_INPUT_COUNT: 8},
+    )
+    entry.add_to_hass(hass)
+
+    result = await _reconfigure(
+        hass, entry, {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000}
+    )
+
+    assert result.get("reason") == "reconfigure_successful"
+    assert entry.data[CONF_INPUT_COUNT] == DETECTED
+    mock_get_media_switch.assert_any_call("tcp://10.0.0.5:5000", input_count=None)
 
 
 async def test_reconfigure_flow_clears_port(
@@ -265,8 +325,12 @@ async def test_reconfigure_flow_clears_port(
     result = await _reconfigure(hass, config_entry, {CONF_IP_ADDRESS: "10.0.0.5"})
 
     assert result.get("reason") == "reconfigure_successful"
-    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: None}
-    mock_get_media_switch.assert_any_call("tcp://10.0.0.5")
+    assert config_entry.data == {
+        CONF_IP_ADDRESS: "10.0.0.5",
+        CONF_PORT: None,
+        CONF_INPUT_COUNT: DETECTED,
+    }
+    mock_get_media_switch.assert_any_call("tcp://10.0.0.5", input_count=None)
 
 
 async def test_reconfigure_flow_keeps_options_and_entities(
@@ -372,8 +436,12 @@ async def test_reconfigure_flow_same_host_new_port(
     )
 
     assert result.get("reason") == "reconfigure_successful"
-    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5001}
-    mock_get_media_switch.assert_any_call("tcp://10.0.0.5:5001")
+    assert config_entry.data == {
+        CONF_IP_ADDRESS: "10.0.0.5",
+        CONF_PORT: 5001,
+        CONF_INPUT_COUNT: DETECTED,
+    }
+    mock_get_media_switch.assert_any_call("tcp://10.0.0.5:5001", input_count=None)
 
 
 @pytest.mark.parametrize("port", [5000, None])
@@ -397,6 +465,10 @@ async def test_reconfigure_flow_new_host_same_port(
     result = await _reconfigure(hass, entry, user_input)
 
     assert result.get("reason") == "reconfigure_successful"
-    assert entry.data == {CONF_IP_ADDRESS: "10.0.0.9", CONF_PORT: port}
+    assert entry.data == {
+        CONF_IP_ADDRESS: "10.0.0.9",
+        CONF_PORT: port,
+        CONF_INPUT_COUNT: DETECTED,
+    }
     url = "tcp://10.0.0.9" if port is None else f"tcp://10.0.0.9:{port}"
-    mock_get_media_switch.assert_any_call(url)
+    mock_get_media_switch.assert_any_call(url, input_count=None)
