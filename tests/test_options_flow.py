@@ -4,15 +4,9 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from homeassistant.components.media_player.const import (
-    ATTR_INPUT_SOURCE,
-    SERVICE_SELECT_SOURCE,
-)
-from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID, CONF_SCAN_INTERVAL
+from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.tesmart.const import (
     CONF_SCAN_INTERVAL_DEFAULT_SEC,
@@ -23,10 +17,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry
 
-    from .conftest import FakeMediaSwitch
-
-
-ENTITY_ID = "media_player.tesmart"
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
@@ -107,42 +97,3 @@ async def test_options_flow_rejects_ambiguous_names(
     assert result.get("type") == FlowResultType.FORM
     result_errors = result.get("errors")
     assert result_errors == {CONF_SOURCE_ALIAS: CONF_SOURCE_ALIAS}
-
-
-async def test_named_sources(
-    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
-) -> None:
-    """Named inputs show their names; selecting by name or number both work."""
-    hass.config_entries.async_update_entry(
-        config_entry, options={CONF_SOURCE_ALIAS: {"1": "Desktop", "3": "Laptop"}}
-    )
-    await _setup(hass, config_entry)
-
-    state = hass.states.get(ENTITY_ID)
-    assert state is not None
-    assert state.attributes["source"] == "Desktop"
-    assert state.attributes["source_list"] == ["Desktop", "2", "Laptop", "4"]
-
-    for source, expected in (("Laptop", 3), ("2", 2)):
-        await hass.services.async_call(
-            MEDIA_PLAYER_DOMAIN,
-            SERVICE_SELECT_SOURCE,
-            {ATTR_ENTITY_ID: ENTITY_ID, ATTR_INPUT_SOURCE: source},
-            blocking=True,
-        )
-        assert fake_switch.calls[-1] == ("select_source", expected)
-
-
-async def test_unknown_source_raises(
-    hass: HomeAssistant, config_entry: MockConfigEntry
-) -> None:
-    """An unknown source name raises instead of failing silently."""
-    await _setup(hass, config_entry)
-
-    with pytest.raises(HomeAssistantError):
-        await hass.services.async_call(
-            MEDIA_PLAYER_DOMAIN,
-            SERVICE_SELECT_SOURCE,
-            {ATTR_ENTITY_ID: ENTITY_ID, ATTR_INPUT_SOURCE: "Nope"},
-            blocking=True,
-        )

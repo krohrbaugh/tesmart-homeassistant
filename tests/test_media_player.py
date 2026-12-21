@@ -1,11 +1,25 @@
-"""Tests for the media player's artwork."""
+"""Tests for the media player."""
 
 from datetime import timedelta
 from http import HTTPStatus
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from homeassistant.const import ATTR_ENTITY_PICTURE
+from homeassistant.components.media_player.const import (
+    ATTR_INPUT_SOURCE,
+    ATTR_INPUT_SOURCE_LIST,
+    SERVICE_SELECT_SOURCE,
+    MediaPlayerDeviceClass,
+    MediaPlayerEntityFeature,
+)
+from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
+from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
+    ATTR_ENTITY_ID,
+    ATTR_ENTITY_PICTURE,
+    ATTR_SUPPORTED_FEATURES,
+)
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
@@ -42,10 +56,118 @@ async def _change_input(
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-def _picture(hass: HomeAssistant) -> str | None:
+async def _select_source(hass: HomeAssistant, source: str) -> None:
+    await hass.services.async_call(
+        MEDIA_PLAYER_DOMAIN,
+        SERVICE_SELECT_SOURCE,
+        {ATTR_ENTITY_ID: MEDIA_PLAYER, ATTR_INPUT_SOURCE: source},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+
+def _attribute(hass: HomeAssistant, name: str) -> Any:
     state = hass.states.get(MEDIA_PLAYER)
     assert state is not None
-    return state.attributes.get(ATTR_ENTITY_PICTURE)
+    return state.attributes.get(name)
+
+
+def _picture(hass: HomeAssistant) -> str | None:
+    return _attribute(hass, ATTR_ENTITY_PICTURE)
+
+
+async def test_is_a_receiver_that_only_selects_sources(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Home Assistant shows source selection, and no playback or volume controls."""
+    await _setup(hass, config_entry)
+
+    assert _attribute(hass, ATTR_DEVICE_CLASS) == MediaPlayerDeviceClass.RECEIVER
+    assert (
+        _attribute(hass, ATTR_SUPPORTED_FEATURES)
+        == MediaPlayerEntityFeature.SELECT_SOURCE
+    )
+
+
+async def test_select_source(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Selecting a source sends it to the device and updates the state."""
+    await _setup(hass, config_entry)
+
+    await _select_source(hass, "3")
+
+    assert ("select_source", 3) in fake_switch.calls
+    assert _attribute(hass, ATTR_INPUT_SOURCE) == "3"
+
+
+async def test_back_to_back_source_changes(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Each change shows right away, even inside the refresh debounce window."""
+    await _setup(hass, config_entry)
+
+    for source in ("3", "2"):
+        await _select_source(hass, source)
+
+        assert _attribute(hass, ATTR_INPUT_SOURCE) == source
+
+
+async def test_named_sources(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Named inputs show their names; selecting by name or number both work."""
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_SOURCE_ALIAS: {"1": "Desktop", "3": "Laptop"}}
+    )
+    await _setup(hass, config_entry)
+
+    assert _attribute(hass, ATTR_INPUT_SOURCE) == "Desktop"
+    assert _attribute(hass, ATTR_INPUT_SOURCE_LIST) == ["Desktop", "2", "Laptop", "4"]
+
+    for source, expected in (("Laptop", 3), ("2", 2)):
+        await _select_source(hass, source)
+
+        assert fake_switch.calls[-1] == ("select_source", expected)
+
+
+async def test_unknown_source_raises(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """An unknown source name raises instead of failing silently."""
+    await _setup(hass, config_entry)
+
+    with pytest.raises(HomeAssistantError):
+        await _select_source(hass, "Nope")
+
+
+async def test_select_source_while_offline_raises_and_keeps_source(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """A failed selection raises HomeAssistantError and keeps the source shown."""
+    await _setup(hass, config_entry)
+    # No poll in between: Home Assistant skips commands to unavailable entities
+    fake_switch.offline = True
+
+    with pytest.raises(HomeAssistantError):
+        await _select_source(hass, "3")
+
+    assert _attribute(hass, ATTR_INPUT_SOURCE) == "1"
+
+
+async def test_source_follows_input_changed_at_device(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """The next poll shows an input changed at the device, by name if it has one."""
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_SOURCE_ALIAS: {"3": "Laptop"}}
+    )
+    await _setup(hass, config_entry)
+
+    for source, expected in ((2, "2"), (3, "Laptop")):
+        await _change_input(hass, fake_switch, source)
+
+        assert _attribute(hass, ATTR_INPUT_SOURCE) == expected
 
 
 async def test_picture_is_the_tile_for_the_active_input(
