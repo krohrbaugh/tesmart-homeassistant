@@ -37,14 +37,9 @@
       "enabled": false
     },
     {
-      "description": "pytest-homeassistant pins an exact Home Assistant version, so it, homeassistant and the hacs.json minimum must be upgraded together, and habluetooth in requirements_dev.txt set to the version in that release's homeassistant/package_constraints.txt. If homeassistant raises its minimum Python (Requires-Python), also update .tool-versions, .devcontainer.json, .ruff.toml, pyrefly.toml and README.md: tools/check_python_version.py fails until they agree",
+      "description": "pytest-homeassistant pins an exact Home Assistant version, so it, homeassistant and the hacs.json minimum must be upgraded together. If homeassistant raises its minimum Python (Requires-Python), also update .tool-versions, .devcontainer.json, .ruff.toml, pyrefly.toml and README.md: tools/check_python_version.py fails until they agree",
       "matchPackageNames": ["homeassistant", "pytest-homeassistant"],
       "groupName": "Home Assistant"
-    },
-    {
-      "description": "habluetooth is pinned to the version in Home Assistant's package_constraints.txt for the pinned homeassistant release, so it is updated by hand alongside a Home Assistant upgrade, not on its own",
-      "matchPackageNames": ["habluetooth"],
-      "enabled": false
     },
     {
       "description": "manifest.json must require the same teeheesmart version the dev environment installs, so both are upgraded together",
