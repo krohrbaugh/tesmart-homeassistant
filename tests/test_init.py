@@ -9,21 +9,28 @@ from homeassistant.components.media_player.const import (
 )
 from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    CONF_IP_ADDRESS,
+    CONF_PORT,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+)
 from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.tesmart.const import DOMAIN
+from custom_components.tesmart.const import CONF_INPUT_COUNT, DOMAIN, NAME
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant.common import MockConfigEntry
 
     from .conftest import FakeMediaSwitch
 
 
 ENTITY_ID = "media_player.tesmart"
+DETECTED = 4  # Inputs on the fake switch
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
 
@@ -151,3 +158,84 @@ async def test_device_is_reused_after_errors(
     assert entity_state.state == STATE_ON
 
     mock_get_media_switch.assert_called_once()
+
+
+def _entry_with_input_count(
+    hass: HomeAssistant, input_count: object
+) -> MockConfigEntry:
+    """Add an entry whose data has the given saved input count."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=NAME,
+        data={
+            CONF_IP_ADDRESS: "10.0.0.5",
+            CONF_PORT: 5000,
+            CONF_INPUT_COUNT: input_count,
+        },
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_setup_skips_detection_with_saved_input_count(
+    hass: HomeAssistant, mock_get_media_switch: MagicMock
+) -> None:
+    """A saved input count is passed to the device, so detection is skipped."""
+    entry = _entry_with_input_count(hass, DETECTED)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    mock_get_media_switch.assert_called_once_with(
+        "tcp://10.0.0.5:5000", input_count=DETECTED
+    )
+    assert entry.data[CONF_INPUT_COUNT] == DETECTED
+
+
+async def test_setup_saves_input_count_for_older_entries(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """An entry without a saved count detects it once, then saves it."""
+    assert CONF_INPUT_COUNT not in config_entry.data
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = config_entry.runtime_data
+
+    mock_get_media_switch.assert_called_once_with(
+        "tcp://10.0.0.5:5000", input_count=None
+    )
+    assert config_entry.data[CONF_INPUT_COUNT] == DETECTED
+    # Saving the count does not reload the entry
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.runtime_data is coordinator
+
+    # The next setup reuses the saved count
+    mock_get_media_switch.reset_mock()
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    mock_get_media_switch.assert_called_once_with(
+        "tcp://10.0.0.5:5000", input_count=DETECTED
+    )
+
+
+@pytest.mark.parametrize("input_count", [0, 17, -1, "4", True])
+async def test_setup_detects_when_saved_input_count_is_invalid(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    input_count: object,
+) -> None:
+    """A saved count outside 1-16 is ignored, detected again and replaced."""
+    entry = _entry_with_input_count(hass, input_count)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    mock_get_media_switch.assert_called_once_with(
+        "tcp://10.0.0.5:5000", input_count=None
+    )
+    assert entry.data[CONF_INPUT_COUNT] == DETECTED

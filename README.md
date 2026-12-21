@@ -145,6 +145,12 @@ than removing and re-adding the device:
 new address, then saves it and reloads the device. Aliases, the polling interval
 and entities are all kept, so automations keep working.
 
+Home Assistant detects how many inputs a switch has by selecting each one in
+turn, so the connected displays briefly switch inputs. This happens once when
+you add a device and again whenever you reconfigure it, not on restarts or
+reloads. If the input count shown for a device is wrong, reconfigure it with
+the same address to detect the count again.
+
 ## Development workflow
 
 Project workflow scripts will create a Python virtual environment in `.venv` and
