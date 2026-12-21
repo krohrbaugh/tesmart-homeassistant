@@ -11,7 +11,23 @@ cd "$PROJECT_DIR"
 # Install common requirements (pip) first so any pip upgrade completes
 # before the rest of the dependencies are installed.
 python3 -m pip install --requirement requirements_common.txt
-python3 -m pip install --requirement requirements_dev.txt
+
+# Install everything else with the same version constraints Home Assistant
+# applies to its own installs. homeassistant's package metadata only gives
+# lower bounds for some transitive dependencies, so without the constraints
+# pip can install newer releases than Home Assistant is built and tested with.
+#
+# The constraints ship inside the homeassistant package, so first install the
+# requirements without their dependencies to get the file.
+python3 -m pip install --no-deps --requirement requirements_dev.txt
+HA_CONSTRAINTS=$(python3 -c \
+  'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).with_name("package_constraints.txt"))')
+python3 -m pip install --requirement requirements_dev.txt --constraint "$HA_CONSTRAINTS"
+
+# CI only needs the dependencies, not the git hooks.
+if [ -n "${CI:-}" ]; then
+  exit 0
+fi
 
 # Install git hooks defined in .pre-commit-config.yaml.
 # Respect custom hook directories, which pre-commit refuses to modify.

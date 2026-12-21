@@ -59,9 +59,7 @@ jobs:
             requirements_dev.txt
 
       - name: Install requirements
-        run: |
-          python3 -m pip install -r requirements_common.txt
-          python3 -m pip install -r requirements_dev.txt
+        run: scripts/setup
 
       - name: Check Python version settings
         run: python3 tools/check_python_version.py
