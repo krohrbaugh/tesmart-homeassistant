@@ -1,5 +1,9 @@
 -r requirements_lint.txt
 colorlog==6.12.0
+# habluetooth is pulled in by homeassistant with only a lower bound, so pin it to
+# the version in Home Assistant's package_constraints.txt for the pinned release.
+# Newer releases can drop functions that pytest-homeassistant patches.
+habluetooth==7.2.1
 homeassistant==2026.12.2
 playwright==1.66.1
 pre-commit>=4.7.0
