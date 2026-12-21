@@ -1,5 +1,6 @@
 """Tests for setup, unload and the media player."""
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,9 +18,16 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
 )
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.tesmart.const import CONF_INPUT_COUNT, DOMAIN, NAME
+from custom_components.tesmart.const import (
+    CONF_INPUT_COUNT,
+    CONF_SCAN_INTERVAL_DEFAULT_SEC,
+    DOMAIN,
+    NAME,
+)
 
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
@@ -130,33 +138,55 @@ async def test_back_to_back_source_changes(
         assert entity_state.attributes["source"] == source
 
 
-async def test_device_is_reused_after_errors(
+async def _advance_to_next_poll(hass: HomeAssistant) -> None:
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=CONF_SCAN_INTERVAL_DEFAULT_SEC)
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_device_recovers_after_going_offline(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_switch: FakeMediaSwitch,
     mock_get_media_switch: MagicMock,
 ) -> None:
-    """A failed poll should not rebuild the device."""
+    """Entities go unavailable while the device is offline, then catch up."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
-    coordinator = config_entry.runtime_data
+    entity_ids = {
+        entity.entity_id
+        for entity in er.async_entries_for_config_entry(
+            er.async_get(hass), config_entry.entry_id
+        )
+    }
+    assert ENTITY_ID in entity_ids
+    assert len(entity_ids) > 1
 
     fake_switch.offline = True
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
+    await _advance_to_next_poll(hass)
 
-    entity_state = hass.states.get(ENTITY_ID)
-    assert entity_state is not None
-    assert entity_state.state == STATE_UNAVAILABLE
+    assert config_entry.state is ConfigEntryState.LOADED
+    for entity_id in entity_ids:
+        entity_state = hass.states.get(entity_id)
+        assert entity_state is not None
+        assert entity_state.state == STATE_UNAVAILABLE
 
+    fake_switch.change_source_at_device(3)
     fake_switch.offline = False
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
+    await _advance_to_next_poll(hass)
 
+    assert config_entry.state is ConfigEntryState.LOADED
+    for entity_id in entity_ids:
+        entity_state = hass.states.get(entity_id)
+        assert entity_state is not None
+        assert entity_state.state != STATE_UNAVAILABLE
     entity_state = hass.states.get(ENTITY_ID)
     assert entity_state is not None
     assert entity_state.state == STATE_ON
+    assert entity_state.attributes["source"] == "3"
 
+    # Input detection only runs when the device is built, so it did not run again
     mock_get_media_switch.assert_called_once()
 
 

@@ -43,6 +43,10 @@ class FakeMediaSwitch(MediaSwitch):
         """Selected input."""
         return self._selected_source
 
+    def change_source_at_device(self, source: int) -> None:
+        """Change the input as if from the switch's own buttons or remote."""
+        self._selected_source = source
+
     @override
     def select_source(self, input: int) -> None:
         """Select an input."""
