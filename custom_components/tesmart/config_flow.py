@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, override
 
 import probatio
 from homeassistant import config_entries
+from homeassistant.components.media_player.const import MediaPlayerState
 from homeassistant.const import (
     CONF_IP_ADDRESS,
     CONF_PORT,
@@ -16,6 +17,8 @@ from .api import (
     TesmartApiClient,
     TesmartApiClientCommunicationError,
     TesmartApiClientError,
+    TesmartApiState,
+    TesmartApiStateKeys,
 )
 from .const import CONF_INPUT_COUNT, DOMAIN, LOGGER, NAME
 from .options_flow import TesmartOptionsFlow
@@ -142,7 +145,11 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._async_abort_entries_match({CONF_IP_ADDRESS: config_data.ip_address})
 
         try:
-            config_data.input_count = await self._test_connection(config_data)
+            connection_state = await self._test_connection(config_data)
+            if connection_state.get(TesmartApiStateKeys.STATE) == MediaPlayerState.ON:
+                config_data.input_count = connection_state[
+                    TesmartApiStateKeys.INPUT_COUNT
+                ]
         except TesmartApiClientCommunicationError as exception:
             LOGGER.error(exception)
             errors["base"] = "connection"
@@ -152,9 +159,9 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return config_data, errors
 
-    async def _test_connection(self, config_data: TesmartConfigData) -> int:
+    async def _test_connection(self, config_data: TesmartConfigData) -> TesmartApiState:
         """
-        Validate device connection details and return the input count.
+        Validate device connection details and return the device state.
 
         Always detects the input count, since a new or changed address may be a
         different switch.
@@ -165,7 +172,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return await self.hass.async_add_executor_job(self._api_connect, client)
 
-    def _api_connect(self, client: TesmartApiClient) -> int:
+    def _api_connect(self, client: TesmartApiClient) -> TesmartApiState:
         # Synchronous call; wrap in `hass.async_add_executor_job`
         client.refresh_state()
-        return client.input_count
+        return client.state
