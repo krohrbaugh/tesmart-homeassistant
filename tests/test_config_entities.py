@@ -167,24 +167,16 @@ async def _advance_to_next_poll(hass: HomeAssistant) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def _go_offline(
-    hass: HomeAssistant, fake_switch: FakeMediaSwitch, *, wait_for_poll: bool = True
-) -> None:
-    """
-    Take the device offline, and wait for its entities to become unavailable.
-
-    Without waiting for a poll, Home Assistant hasn't noticed yet, so it still
-    sends commands to the device.
-    """
+async def _go_offline(hass: HomeAssistant, fake_switch: FakeMediaSwitch) -> None:
+    """Take the device offline, and wait for its entities to become unavailable."""
     fake_switch.offline = True
-    if wait_for_poll:
-        await _advance_to_next_poll(hass)
-        _assert_assumed_states(
-            hass,
-            buzzer=STATE_UNAVAILABLE,
-            auto_detect=STATE_UNAVAILABLE,
-            led_timeout=STATE_UNAVAILABLE,
-        )
+    await _advance_to_next_poll(hass)
+    _assert_assumed_states(
+        hass,
+        buzzer=STATE_UNAVAILABLE,
+        auto_detect=STATE_UNAVAILABLE,
+        led_timeout=STATE_UNAVAILABLE,
+    )
 
 
 async def _go_online(hass: HomeAssistant, fake_switch: FakeMediaSwitch) -> None:
@@ -284,7 +276,8 @@ async def test_device_error_raises_and_keeps_state(
 ) -> None:
     """A failed command raises HomeAssistantError and leaves the state alone."""
     await _setup(hass, config_entry)
-    await _go_offline(hass, fake_switch, wait_for_poll=False)
+    # Not `_go_offline`: Home Assistant skips commands to unavailable entities
+    fake_switch.offline = True
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
