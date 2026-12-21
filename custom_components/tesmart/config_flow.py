@@ -81,23 +81,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            config_data = TesmartConfigData(
-                ip_address=user_input[CONF_IP_ADDRESS],
-                port=user_input.get(CONF_PORT),
-            )
-
-            # Matches entries created before unique IDs existed as well.
-            self._async_abort_entries_match({CONF_IP_ADDRESS: config_data.ip_address})
-
-            try:
-                await self._test_connection(config_data)
-            except TesmartApiClientCommunicationError as exception:
-                LOGGER.error(exception)
-                errors["base"] = "connection"
-            except TesmartApiClientError as exception:
-                LOGGER.exception(exception)
-                errors["base"] = "unknown"
-
+            config_data, errors = await self._async_validate_input(user_input)
             if not errors:
                 return self.async_create_entry(
                     title=NAME,
@@ -111,6 +95,58 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
         )
+
+    async def async_step_reconfigure(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Change the address of a configured device."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            config_data, errors = await self._async_validate_input(user_input)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=config_data.to_mapping()
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                CONFIG_SCHEMA, user_input or entry.data
+            ),
+            errors=errors,
+        )
+
+    async def _async_validate_input(
+        self, user_input: dict[str, Any]
+    ) -> tuple[TesmartConfigData, dict[str, str]]:
+        """
+        Parse the form input and check that the device can be reached.
+
+        Aborts the flow if another entry already uses the address. When
+        reconfiguring, the entry being changed is not counted.
+        """
+        errors: dict[str, str] = {}
+        config_data = TesmartConfigData(
+            ip_address=user_input[CONF_IP_ADDRESS],
+            port=user_input.get(CONF_PORT),
+        )
+
+        # Matches entries created before unique IDs existed as well.
+        self._async_abort_entries_match({CONF_IP_ADDRESS: config_data.ip_address})
+
+        try:
+            await self._test_connection(config_data)
+        except TesmartApiClientCommunicationError as exception:
+            LOGGER.error(exception)
+            errors["base"] = "connection"
+        except TesmartApiClientError as exception:
+            LOGGER.exception(exception)
+            errors["base"] = "unknown"
+
+        return config_data, errors
 
     async def _test_connection(self, config_data: TesmartConfigData) -> bool:
         """Validate device connection details."""

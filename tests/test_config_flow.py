@@ -9,10 +9,12 @@ from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.tesmart.const import DOMAIN
+from custom_components.tesmart.const import CONF_SOURCE_ALIAS, DOMAIN, NAME
 
 if TYPE_CHECKING:
+    from typing import Any
     from unittest.mock import MagicMock
 
     from homeassistant.core import HomeAssistant
@@ -188,3 +190,213 @@ async def test_two_devices_without_names(
         if entity.domain == "media_player"
     ]
     assert media_players == ["media_player.tesmart", "media_player.tesmart_2"]
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Set up the entry and wait until its platforms have finished loading."""
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def _reconfigure(
+    hass: HomeAssistant, entry: MockConfigEntry, user_input: dict[str, Any]
+) -> Any:
+    """Open the entry's reconfigure form, submit `user_input`, and return the result."""
+    result = await entry.start_reconfigure_flow(hass)
+    assert result.get("type") is FlowResultType.FORM
+    assert result.get("step_id") == "reconfigure"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+    await hass.async_block_till_done()
+    return result
+
+
+async def test_reconfigure_flow_prefills_current_settings(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """The form opens with the entry's current host and port filled in."""
+    result = await config_entry.start_reconfigure_flow(hass)
+
+    assert result.get("type") is FlowResultType.FORM
+    assert result.get("step_id") == "reconfigure"
+    data_schema = result.get("data_schema")
+    assert data_schema is not None
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in data_schema.schema
+    }
+    assert suggested == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000}
+
+
+async def test_reconfigure_flow_updates_host_and_port(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """A reachable new address is saved and the entry reloads to use it."""
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    mock_get_media_switch.reset_mock()
+
+    result = await _reconfigure(
+        hass, config_entry, {CONF_IP_ADDRESS: " 10.0.0.9 ", CONF_PORT: 5001.0}
+    )
+
+    assert result.get("type") is FlowResultType.ABORT
+    assert result.get("reason") == "reconfigure_successful"
+    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.9", CONF_PORT: 5001}
+    assert isinstance(config_entry.data[CONF_PORT], int)
+    assert config_entry.title == NAME
+
+    # Reloaded: a new coordinator, whose client connects to the new address
+    assert config_entry.state is config_entries.ConfigEntryState.LOADED
+    assert config_entry.runtime_data is not coordinator
+    assert mock_get_media_switch.call_count == 2  # noqa: PLR2004 - test, then setup
+    mock_get_media_switch.assert_called_with("tcp://10.0.0.9:5001")
+
+
+async def test_reconfigure_flow_clears_port(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """Leaving the port empty saves no port, so the default is used."""
+    result = await _reconfigure(hass, config_entry, {CONF_IP_ADDRESS: "10.0.0.5"})
+
+    assert result.get("reason") == "reconfigure_successful"
+    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: None}
+    mock_get_media_switch.assert_any_call("tcp://10.0.0.5")
+
+
+async def test_reconfigure_flow_keeps_options_and_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Aliases, options and entity IDs survive a change of address."""
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_SOURCE_ALIAS: {"1": "Desktop"}}
+    )
+    await _setup(hass, config_entry)
+    entity_registry = er.async_get(hass)
+
+    def entity_ids() -> set[tuple[str, str]]:
+        return {
+            (entity.entity_id, entity.unique_id)
+            for entity in er.async_entries_for_config_entry(
+                entity_registry, config_entry.entry_id
+            )
+        }
+
+    before = entity_ids()
+    assert before
+
+    result = await _reconfigure(
+        hass, config_entry, {CONF_IP_ADDRESS: "10.0.0.9", CONF_PORT: 5000}
+    )
+
+    assert result.get("reason") == "reconfigure_successful"
+    assert config_entry.options == {CONF_SOURCE_ALIAS: {"1": "Desktop"}}
+    assert entity_ids() == before
+    state = hass.states.get("media_player.tesmart")
+    assert state is not None
+    assert state.attributes["source"] == "Desktop"
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "error"),
+    [
+        (ConnectionRefusedError("refused"), "connection"),
+        (ValueError("bad url"), "unknown"),
+    ],
+    ids=["connection_error", "unknown_error"],
+)
+async def test_reconfigure_flow_errors(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+    side_effect: Exception,
+    error: str,
+) -> None:
+    """A failed connection shows the error, keeps the form and saves nothing."""
+    mock_get_media_switch.side_effect = side_effect
+    user_input = {CONF_IP_ADDRESS: "10.0.0.9", CONF_PORT: 5001}
+
+    result = await _reconfigure(hass, config_entry, user_input)
+
+    assert result.get("type") is FlowResultType.FORM
+    assert result.get("step_id") == "reconfigure"
+    assert result.get("errors") == {"base": error}
+    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000}
+
+    # The form keeps what was typed, not the saved values
+    data_schema = result.get("data_schema")
+    assert data_schema is not None
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in data_schema.schema
+    }
+    assert suggested == user_input
+
+
+async def test_reconfigure_flow_aborts_on_other_entrys_host(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """Moving to an address another entry uses aborts and changes nothing."""
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title=NAME,
+        data={CONF_IP_ADDRESS: "10.0.0.6", CONF_PORT: 5000},
+    )
+    other.add_to_hass(hass)
+
+    result = await _reconfigure(
+        hass, config_entry, {CONF_IP_ADDRESS: " 10.0.0.6 ", CONF_PORT: 5000}
+    )
+
+    assert result.get("type") is FlowResultType.ABORT
+    assert result.get("reason") == "already_configured"
+    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5000}
+    mock_get_media_switch.assert_not_called()
+
+
+async def test_reconfigure_flow_same_host_new_port(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """Keeping the host does not count as a duplicate of the entry itself."""
+    result = await _reconfigure(
+        hass, config_entry, {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5001}
+    )
+
+    assert result.get("reason") == "reconfigure_successful"
+    assert config_entry.data == {CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: 5001}
+    mock_get_media_switch.assert_any_call("tcp://10.0.0.5:5001")
+
+
+@pytest.mark.parametrize("port", [5000, None])
+async def test_reconfigure_flow_new_host_same_port(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    port: int | None,
+) -> None:
+    """Changing only the host keeps the port, whether one was saved or not."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=NAME,
+        data={CONF_IP_ADDRESS: "10.0.0.5", CONF_PORT: port},
+    )
+    entry.add_to_hass(hass)
+    # The form submits the prefilled port unchanged; no port means no field
+    user_input: dict[str, Any] = {CONF_IP_ADDRESS: "10.0.0.9"}
+    if port is not None:
+        user_input[CONF_PORT] = float(port)
+
+    result = await _reconfigure(hass, entry, user_input)
+
+    assert result.get("reason") == "reconfigure_successful"
+    assert entry.data == {CONF_IP_ADDRESS: "10.0.0.9", CONF_PORT: port}
+    url = "tcp://10.0.0.9" if port is None else f"tcp://10.0.0.9:{port}"
+    mock_get_media_switch.assert_any_call(url)

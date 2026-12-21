@@ -2,9 +2,10 @@
 Capture the README screenshots in `assets/images`.
 
 Starts a throwaway Home Assistant instance with this integration and a fake
-switch, then uses Playwright to capture the config flow form, the device page
-and the source selection dialog. Nothing outside a temporary directory is
-touched, so it is safe to run next to a development instance.
+switch, then uses Playwright to capture the config flow form, the device page,
+the source selection dialog and the reconfigure form. Nothing outside a
+temporary directory is touched, so it is safe to run next to a development
+instance.
 
 Run it in the devcontainer through `scripts/screenshots`.
 """
@@ -48,6 +49,7 @@ PASSWORD = "screenshots"  # noqa: S105 - throwaway instance on localhost
 # What the screenshots show
 SWITCH_INPUTS = 16
 SWITCH_IP_SHOWN = "10.0.0.20"
+SWITCH_PORT_SHOWN = "5000"  # reconfigure form, not the fake switch's port
 DEVICE_NAME = "HDMI Switch"
 AREA_NAME = "Game Room"
 LED_TIMEOUT_SHOWN = "10s"
@@ -283,8 +285,8 @@ async def _websocket(instance: Instance, *messages: dict[str, Any]) -> list[Any]
     return results
 
 
-async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str]:
-    """Add the fake switch the way a user would, returning device and entity IDs."""
+async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str, str]:
+    """Add the fake switch the way a user would; return entry, device, entity IDs."""
     flow = await instance.rest(
         "POST", "/api/config/config_entries/flow", json={"handler": "tesmart"}
     )
@@ -344,7 +346,7 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str]:
             "option": LED_TIMEOUT_SHOWN,
         },
     )
-    return device_id, media_player
+    return entry_id, device_id, media_player
 
 
 async def _set_source_aliases(
@@ -421,6 +423,21 @@ async def _capture_configure(page: Page, url: str, path: Path) -> None:
     await flow.locator("dialog[open]").screenshot(path=path)
 
 
+async def _capture_reconfigure(page: Page, url: str, entry_id: str, path: Path) -> None:
+    """Reconfigure form, opened from the entry's menu, with a new address."""
+    await page.goto(f"{url}/config/integrations/integration/tesmart")
+    entry = page.locator(f"ha-config-entry-row[data-entry-id='{entry_id}']")
+    # The entry's own menu comes first; its device rows have menus too
+    await entry.get_by_role("button", name="Menu").first.click()
+    await page.get_by_role("menuitem", name="Reconfigure").click()
+    flow = page.locator("dialog-data-entry-flow")
+    inputs = flow.locator("ha-form input")
+    await inputs.nth(0).fill(SWITCH_IP_SHOWN)
+    await inputs.nth(1).fill(SWITCH_PORT_SHOWN)
+    await _settle(page)
+    await flow.locator("dialog[open]").screenshot(path=path)
+
+
 async def _capture_device_info(
     page: Page, url: str, device_id: str, path: Path
 ) -> None:
@@ -480,7 +497,7 @@ async def capture(output_dir: Path) -> None:
             aiohttp.ClientSession() as session,
         ):
             instance = await _onboard(url, session)
-            device_id, entity_id = await _add_device(instance, switch.port)
+            entry_id, device_id, entity_id = await _add_device(instance, switch.port)
 
             async with _browser_page(instance) as page:
                 LOGGER.info("Capturing screenshots into %s", output_dir)
@@ -490,6 +507,9 @@ async def capture(output_dir: Path) -> None:
                 )
                 await _capture_source_select(
                     page, url, entity_id, output_dir / "source_select.png"
+                )
+                await _capture_reconfigure(
+                    page, url, entry_id, output_dir / "reconfigure.png"
                 )
 
 

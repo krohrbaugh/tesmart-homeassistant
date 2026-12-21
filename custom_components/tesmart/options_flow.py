@@ -134,8 +134,8 @@ class TesmartOptionsData:
         return normalized_map
 
 
-class TesmartOptionsFlow(config_entries.OptionsFlow):
-    """Customize polling and input aliases."""
+class TesmartOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Customize polling and input aliases; saving reloads the entry."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
