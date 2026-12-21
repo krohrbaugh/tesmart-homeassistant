@@ -71,16 +71,6 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         # Home Assistant pattern: narrows the entity description type
         self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
 
-    def input_count(self) -> int:
-        """Return number of inputs supported by the media player."""
-        input_count: int | None = self._prop(TesmartApiStateKeys.INPUT_COUNT)
-        return input_count if input_count is not None else 0
-
-    def output_count(self) -> int:
-        """Return number of outputs supported by the media player."""
-        output_count: int | None = self._prop(TesmartApiStateKeys.OUTPUT_COUNT)
-        return output_count if output_count is not None else 0
-
     @property
     @override
     def source(self) -> str | None:
