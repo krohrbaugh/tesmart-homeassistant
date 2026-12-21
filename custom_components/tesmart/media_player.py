@@ -1,5 +1,6 @@
 """Media Player platform entity implementation."""
 
+import hashlib
 from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.media_player import (
@@ -14,6 +15,7 @@ from homeassistant.components.media_player.const import (
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import TesmartApiClientError, TesmartApiStateKeys
+from .artwork import ARTWORK_CONTENT_TYPE, render_tile
 from .const import (
     CONF_SOURCE_ALIAS,
     DOMAIN,
@@ -95,6 +97,23 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         """State of the player."""
         return self._prop(TesmartApiStateKeys.STATE)
 
+    @property
+    @override
+    def media_image_hash(self) -> str | None:
+        """Hash of the artwork, so that clients reload it when it changes."""
+        artwork = self._artwork
+        if artwork is None:
+            return None
+        return hashlib.sha256(artwork).hexdigest()[:16]
+
+    @override
+    async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
+        """Return the artwork for the current input source."""
+        artwork = self._artwork
+        if artwork is None:
+            return None, None
+        return artwork, ARTWORK_CONTENT_TYPE
+
     @override
     def select_source(self, source: str) -> None:
         """Select source by its alias or input number."""
@@ -118,6 +137,15 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         """Select input source."""
         await self.hass.async_add_executor_job(self.select_source, source)
         self.coordinator.async_set_updated_data(self._client.state)
+
+    @property
+    def _artwork(self) -> bytes | None:
+        """Tile for the current input source, or `None` if it is unknown."""
+        selected: str | None = self._prop(TesmartApiStateKeys.SOURCE_SELECTED)
+        # The client reports "0" until the device has reported its input
+        if selected is None or not selected.isdecimal() or int(selected) < 1:
+            return None
+        return render_tile(int(selected), self._source_alias_map.get(selected))
 
     @property
     def _source_alias_map(self) -> dict[str, str]:
