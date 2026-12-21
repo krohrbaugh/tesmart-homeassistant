@@ -152,13 +152,12 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return config_data, errors
 
-    async def _test_connection(self, config_data: TesmartConfigData) -> int | None:
+    async def _test_connection(self, config_data: TesmartConfigData) -> int:
         """
         Validate device connection details and return the input count.
 
         Always detects the input count, since a new or changed address may be a
-        different switch. Returns `None` if detection found no inputs, so that
-        setup detects again.
+        different switch.
         """
         client = TesmartApiClient(
             ip_address=config_data.ip_address,
@@ -166,7 +165,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return await self.hass.async_add_executor_job(self._api_connect, client)
 
-    def _api_connect(self, client: TesmartApiClient) -> int | None:
+    def _api_connect(self, client: TesmartApiClient) -> int:
         # Synchronous call; wrap in `hass.async_add_executor_job`
         client.refresh_state()
-        return client.input_count or None
+        return client.input_count
