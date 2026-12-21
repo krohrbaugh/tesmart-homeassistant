@@ -156,7 +156,6 @@ To use the following scripts, ensure you have these prerequisites installed:
   version requires; `.tool-versions` sets it for asdf and CI, and
   `scripts/check --all` checks that every setting agrees)
 - [docker][docker-install]
-- [jq][jq-install]
 - [devcontainer CLI][devcontainer-install]
 - [shellcheck][shellcheck-install]
 
@@ -209,10 +208,6 @@ To run a development Home Assistant instance itself, use the development
 container specified in `.devcontainer.json`. This is most easily done using
 either the `devcontainer` CLI tool, or VS Code.
 
-_NOTE:_ Some Home Assistant dependencies are auto-installed at launch, which often
-causes errors on first launch. Home Assistant should start cleanly on the second
-launch of the script after a container build.
-
 #### `devcontainer` CLI (recommended)
 
 With the `devcontainer` CLI tool installed ([documentation][devcontainer-docs]):
@@ -255,7 +250,6 @@ If you want to contribute to this please read the
 [forum]: https://community.home-assistant.io/
 [forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
 [hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
-[jq-install]: https://jqlang.org/
 [license-shield]: https://img.shields.io/github/license/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-Kevin%20Rohrbaugh%20%40krohrbaugh-blue.svg?style=for-the-badge
 [python-install]: https://www.python.org/downloads/
