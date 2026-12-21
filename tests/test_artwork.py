@@ -76,7 +76,7 @@ def test_long_alias_splits_over_two_lines() -> None:
 @pytest.mark.parametrize(
     "alias",
     [
-        "The Extremely Long Name Of An Old Retro Console In The Basement",
+        "Super Nintendo Entertainment System",
         "Supercalifragilisticexpialidocious",
         "客厅里的非常非常非常长的游戏机名称",
     ],

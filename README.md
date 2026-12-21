@@ -115,9 +115,6 @@ your switch changed inputs.
 
     **Figure 3:** Device source selection interface.
 
-The picture shows the active input's number, and its alias if you've set one in
-the integration's options. Each input has its own color.
-
 Once you've confirmed that your switch is working correctly, consider adding
 source selection to some of your automations, such as part of a universal remote
 control activity.
