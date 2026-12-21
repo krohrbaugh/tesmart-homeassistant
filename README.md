@@ -16,8 +16,8 @@ TCP._
 Platform | Description
 -- | --
 `media_player` | Select media source.
-`switch` | Configure buzzer and input auto detection.
-`select` | Configure LED timeout.
+`switch` | Configure [buzzer and input auto detection](#buzzer-input-detection-and-led-timeout-settings).
+`select` | Configure [LED timeout](#buzzer-input-detection-and-led-timeout-settings).
 
 ## Installation
 
@@ -118,6 +118,20 @@ your switch changed inputs.
 Once you've confirmed that your switch is working correctly, consider adding
 source selection to some of your automations, such as part of a universal remote
 control activity.
+
+### Buzzer, input detection, and LED timeout settings
+
+TESmart devices using the hex protocol can't report their buzzer, auto input
+detection or LED timeout settings. To compensate for this, Home Assistant shows
+the last value it sent instead:
+
+- Each setting is `unknown` until you first set it from Home Assistant.
+- The last value sent is kept when Home Assistant restarts, even if the switch is
+offline at the time.
+- Changes made outside Home Assistant, such as on the switch itself, don't update
+in Home Assistant.
+- Each switch shows separate on and off buttons instead of a toggle, since the
+state is assumed, allowing you to set the desired state with one click.
 
 ## Configuration options
 
