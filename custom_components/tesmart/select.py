@@ -3,12 +3,10 @@
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
-from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.restore_state import RestoreEntity
 
 from .api import TesmartApiClientError
-from .entity import TesmartEntity
+from .entity import TesmartSettingEntity
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -52,7 +50,7 @@ async def async_setup_entry(
     )
 
 
-class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
+class TesmartSelectEntity(TesmartSettingEntity, SelectEntity):
     """
     Representation of a TESmart media switch configuration select.
 
@@ -60,9 +58,6 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
     reports the last value it sent (restored across restarts) and marks its
     state as assumed.
     """
-
-    _attr_assumed_state = True
-    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
@@ -87,9 +82,9 @@ class TesmartSelectEntity(TesmartEntity, SelectEntity, RestoreEntity):
     async def async_added_to_hass(self) -> None:
         """Restore the last value sent to the device."""
         await super().async_added_to_hass()
-        last_state = await self.async_get_last_state()
-        if last_state is not None and last_state.state in LED_TIMEOUT_OPTIONS:
-            self._attr_current_option = last_state.state
+        last_value = await self._async_get_last_value_sent()
+        if last_value in LED_TIMEOUT_OPTIONS:
+            self._attr_current_option = last_value
 
     @override
     def select_option(self, option: str) -> None:

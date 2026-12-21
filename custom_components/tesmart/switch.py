@@ -3,12 +3,11 @@
 from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
-from homeassistant.const import STATE_OFF, STATE_ON, EntityCategory
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.restore_state import RestoreEntity
 
 from .api import TesmartApiClientError
-from .entity import TesmartEntity
+from .entity import TesmartSettingEntity
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -50,7 +49,7 @@ async def async_setup_entry(
     )
 
 
-class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
+class TesmartSwitchEntity(TesmartSettingEntity, SwitchEntity):
     """
     Representation of a TESmart media switch configuration switch.
 
@@ -58,9 +57,6 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
     reports the last value it sent (restored across restarts) and marks its
     state as assumed, which gives separate on and off controls in the UI.
     """
-
-    _attr_assumed_state = True
-    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
@@ -85,9 +81,9 @@ class TesmartSwitchEntity(TesmartEntity, SwitchEntity, RestoreEntity):
     async def async_added_to_hass(self) -> None:
         """Restore the last value sent to the device."""
         await super().async_added_to_hass()
-        last_state = await self.async_get_last_state()
-        if last_state is not None and last_state.state in (STATE_ON, STATE_OFF):
-            self._attr_is_on = last_state.state == STATE_ON
+        last_value = await self._async_get_last_value_sent()
+        if last_value in (STATE_ON, STATE_OFF):
+            self._attr_is_on = last_value == STATE_ON
 
     @override
     def turn_on(self, **kwargs: Any) -> None:

@@ -1,6 +1,7 @@
 """Tests for the buzzer, auto-detect and LED timeout entities."""
 
-from typing import TYPE_CHECKING
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from homeassistant.components.select import (
@@ -16,11 +17,20 @@ from homeassistant.const import (
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
+    STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
 from homeassistant.core import State
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant.common import mock_restore_cache
+from homeassistant.helpers import restore_state
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import (
+    async_fire_time_changed,
+    async_mock_load_restore_state_from_storage,
+    mock_restore_cache,
+)
+
+from custom_components.tesmart.const import CONF_SCAN_INTERVAL_DEFAULT_SEC
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -103,11 +113,11 @@ async def test_select_sends_and_reports(
 
 
 @pytest.mark.usefixtures("fake_switch")
-async def test_state_is_restored(
+async def test_state_saved_by_earlier_version_is_restored(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
 ) -> None:
-    """The last value sent survives a restart."""
+    """A value saved only as the entity's state is restored after upgrading."""
     mock_restore_cache(
         hass,
         (
@@ -127,6 +137,101 @@ async def test_state_is_restored(
     led_timeout_state = hass.states.get(LED_TIMEOUT)
     assert led_timeout_state is not None
     assert led_timeout_state.state == "30s"
+
+
+async def _send_values(hass: HomeAssistant) -> None:
+    for domain, service, data in (
+        (SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: BUZZER}),
+        (SWITCH_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: AUTO_DETECT}),
+        (
+            SELECT_DOMAIN,
+            SERVICE_SELECT_OPTION,
+            {ATTR_ENTITY_ID: LED_TIMEOUT, ATTR_OPTION: "10s"},
+        ),
+    ):
+        await hass.services.async_call(domain, service, data, blocking=True)
+
+
+async def _go_offline(hass: HomeAssistant, fake_switch: FakeMediaSwitch) -> None:
+    fake_switch.offline = True
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=CONF_SCAN_INTERVAL_DEFAULT_SEC)
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    _assert_states(hass, STATE_UNAVAILABLE, STATE_UNAVAILABLE, STATE_UNAVAILABLE)
+
+
+def _assert_states(
+    hass: HomeAssistant, buzzer: str, auto_detect: str, led_timeout: str
+) -> None:
+    for entity_id, expected in (
+        (BUZZER, buzzer),
+        (AUTO_DETECT, auto_detect),
+        (LED_TIMEOUT, led_timeout),
+    ):
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == expected
+
+
+async def test_values_survive_reload_while_offline(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
+    """Reloading while the device is offline keeps the last values sent."""
+    await _setup(hass, config_entry)
+    await _send_values(hass)
+    await _go_offline(hass, fake_switch)
+
+    # Setup fails while the device is offline, so the entities aren't added
+    assert not await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    fake_switch.offline = False
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    _assert_states(hass, STATE_ON, STATE_OFF, "10s")
+
+
+async def test_values_survive_restart_while_offline(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
+    """Restarting while the device is offline keeps the last values sent."""
+    await _setup(hass, config_entry)
+    await _send_values(hass)
+    await _go_offline(hass, fake_switch)
+
+    # Save to storage as on shutdown, then load only what was saved
+    await restore_state.async_get(hass).async_dump_states()
+    assert restore_state.STORAGE_KEY in hass_storage
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await async_mock_load_restore_state_from_storage(hass)
+
+    fake_switch.offline = False
+    await _setup(hass, config_entry)
+
+    _assert_states(hass, STATE_ON, STATE_OFF, "10s")
+
+
+async def test_unset_values_stay_unknown_after_reload_while_offline(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
+    """Settings that were never sent are still unknown, not unavailable."""
+    await _setup(hass, config_entry)
+    await _go_offline(hass, fake_switch)
+
+    fake_switch.offline = False
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    _assert_states(hass, STATE_UNKNOWN, STATE_UNKNOWN, STATE_UNKNOWN)
 
 
 async def test_device_error_raises_and_keeps_state(
