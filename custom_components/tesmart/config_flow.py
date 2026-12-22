@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Any, override
 
 import probatio
 from homeassistant import config_entries
-from homeassistant.components.media_player.const import MediaPlayerState
 from homeassistant.const import (
     CONF_IP_ADDRESS,
     CONF_PORT,
@@ -146,10 +145,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         try:
             connection_state = await self._test_connection(config_data)
-            if connection_state.get(TesmartApiStateKeys.STATE) == MediaPlayerState.ON:
-                config_data.input_count = connection_state[
-                    TesmartApiStateKeys.INPUT_COUNT
-                ]
+            config_data.input_count = connection_state[TesmartApiStateKeys.INPUT_COUNT]
         except TesmartApiClientCommunicationError as exception:
             LOGGER.error(exception)
             errors["base"] = "connection"

@@ -3,7 +3,6 @@
 from typing import (
     TYPE_CHECKING,
     Any,
-    ClassVar,
     Final,
     TypedDict,
     TypeVar,
@@ -53,14 +52,6 @@ class TesmartApiState(TypedDict):
 
 class TesmartApiClient:
     """Wraps synchronous teeheesmart client."""
-
-    _DEFAULT_STATE: ClassVar[TesmartApiState] = {
-        TesmartApiStateKeys.INPUT_COUNT: 0,
-        TesmartApiStateKeys.OUTPUT_COUNT: 0,
-        TesmartApiStateKeys.SOURCE_LIST: [],
-        TesmartApiStateKeys.SOURCE_SELECTED: "0",
-        TesmartApiStateKeys.STATE: MediaPlayerState.OFF,
-    }
 
     def __init__(
         self,
@@ -124,12 +115,7 @@ class TesmartApiClient:
 
     def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
         """Configure LED timeout."""
-        try:
-            self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
-        except ValueError as exception:
-            msg = f"Invalid timeout setting '{led_timeout_seconds}'."
-            LOGGER.warning(msg)
-            raise TesmartApiClientError(msg) from exception
+        self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
 
     def set_auto_input_detection(self, *, enable_detection: bool) -> None:
         """Configure auto input detection."""
@@ -138,9 +124,6 @@ class TesmartApiClient:
     @property
     def state(self) -> TesmartApiState:
         """Current device state serialized to a dictionary."""
-        if not self.is_connected:
-            return self._DEFAULT_STATE
-
         return {
             TesmartApiStateKeys.INPUT_COUNT: self.input_count,
             TesmartApiStateKeys.OUTPUT_COUNT: self.output_count,
@@ -148,11 +131,6 @@ class TesmartApiClient:
             TesmartApiStateKeys.SOURCE_SELECTED: self.selected_source,
             TesmartApiStateKeys.STATE: MediaPlayerState.ON,
         }
-
-    @property
-    def is_connected(self) -> bool:
-        """Returns `true` if connection to device was successful; `false` otherwise."""
-        return self._device is not None
 
     @property
     def input_count(self) -> int:
