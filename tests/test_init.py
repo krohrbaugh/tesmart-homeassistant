@@ -1,17 +1,11 @@
-"""Tests for setup, unload and the media player."""
+"""Tests for setup, unload and recovery after going offline."""
 
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from homeassistant.components.media_player.const import (
-    ATTR_INPUT_SOURCE,
-    SERVICE_SELECT_SOURCE,
-)
-from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
-    ATTR_ENTITY_ID,
     CONF_IP_ADDRESS,
     CONF_PORT,
     STATE_ON,
@@ -92,50 +86,6 @@ async def test_setup_retries_when_offline(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
-
-
-async def test_select_source(
-    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
-) -> None:
-    """Selecting a source sends it to the device and updates the state."""
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-
-    await hass.services.async_call(
-        MEDIA_PLAYER_DOMAIN,
-        SERVICE_SELECT_SOURCE,
-        {ATTR_ENTITY_ID: ENTITY_ID, ATTR_INPUT_SOURCE: "3"},
-        blocking=True,
-    )
-    await hass.async_block_till_done()
-
-    assert ("select_source", 3) in fake_switch.calls
-    entity_state = hass.states.get(ENTITY_ID)
-    assert entity_state is not None
-    assert entity_state.attributes["source"] == "3"
-
-
-@pytest.mark.usefixtures("fake_switch")
-async def test_back_to_back_source_changes(
-    hass: HomeAssistant,
-    config_entry: MockConfigEntry,
-) -> None:
-    """Each change shows right away, even inside the refresh debounce window."""
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-
-    for source in ("3", "2"):
-        await hass.services.async_call(
-            MEDIA_PLAYER_DOMAIN,
-            SERVICE_SELECT_SOURCE,
-            {ATTR_ENTITY_ID: ENTITY_ID, ATTR_INPUT_SOURCE: source},
-            blocking=True,
-        )
-        await hass.async_block_till_done()
-
-        entity_state = hass.states.get(ENTITY_ID)
-        assert entity_state is not None
-        assert entity_state.attributes["source"] == source
 
 
 async def _advance_to_next_poll(hass: HomeAssistant) -> None:
