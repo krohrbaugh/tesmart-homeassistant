@@ -37,7 +37,12 @@
     "entity": {
         "select": {
             "led_timeout": {
-                "name": "LED timeout"
+                "name": "LED timeout",
+                "state": {
+                    "never": "Never (always on)",
+                    "10s": "10 seconds",
+                    "30s": "30 seconds"
+                }
             }
         },
         "switch": {

@@ -92,10 +92,15 @@ async def test_switches_send_and_report(
     assert auto_detect_state.state == STATE_ON
 
 
+@pytest.mark.parametrize(
+    ("option", "seconds"), [("never", 0), ("10s", 10), ("30s", 30)]
+)
 async def test_select_sends_and_reports(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_switch: FakeMediaSwitch,
+    option: str,
+    seconds: int,
 ) -> None:
     """The LED timeout select sends seconds and reports the chosen option."""
     await _setup(hass, config_entry)
@@ -103,14 +108,14 @@ async def test_select_sends_and_reports(
     await hass.services.async_call(
         SELECT_DOMAIN,
         SERVICE_SELECT_OPTION,
-        {ATTR_ENTITY_ID: LED_TIMEOUT, ATTR_OPTION: "10s"},
+        {ATTR_ENTITY_ID: LED_TIMEOUT, ATTR_OPTION: option},
         blocking=True,
     )
 
-    assert ("set_led_timeout_seconds", 10) in fake_switch.calls
+    assert ("set_led_timeout_seconds", seconds) in fake_switch.calls
     led_timeout_state = hass.states.get(LED_TIMEOUT)
     assert led_timeout_state is not None
-    assert led_timeout_state.state == "10s"
+    assert led_timeout_state.state == option
 
 
 @pytest.mark.usefixtures("fake_switch")
