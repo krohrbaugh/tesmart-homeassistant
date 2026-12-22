@@ -28,8 +28,7 @@ SELECTORS = (
     SelectEntityDescription(
         has_entity_name=True,
         key="led_timeout",
-        name="LED Timeout",
-        icon="mdi:led-on",
+        translation_key="led_timeout",
         options=list(LED_TIMEOUT_OPTIONS),
     ),
 )
@@ -68,11 +67,6 @@ class TesmartSelectEntity(TesmartSettingEntity, SelectEntity):
         super().__init__(coordinator)
         # Home Assistant pattern: narrows the entity description type
         self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
-        self._attr_name = (
-            entity_description.name
-            if isinstance(entity_description.name, str)
-            else None
-        )
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_{entity_description.key}"
         )

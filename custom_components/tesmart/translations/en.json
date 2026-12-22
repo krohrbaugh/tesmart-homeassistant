@@ -34,6 +34,21 @@
             "already_configured": "Another device with these connection details is already configured."
         }
     },
+    "entity": {
+        "select": {
+            "led_timeout": {
+                "name": "LED timeout"
+            }
+        },
+        "switch": {
+            "auto_input_detection": {
+                "name": "Auto input detection"
+            },
+            "buzzer_enabled": {
+                "name": "Buzzer enabled"
+            }
+        }
+    },
     "options": {
         "step": {
             "init": {
