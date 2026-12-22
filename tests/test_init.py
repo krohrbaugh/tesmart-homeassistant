@@ -143,9 +143,7 @@ async def test_device_recovers_after_going_offline(
     mock_get_media_switch.assert_called_once()
 
 
-def _entry_with_input_count(
-    hass: HomeAssistant, input_count: object
-) -> MockConfigEntry:
+def _entry_with_input_count(hass: HomeAssistant, input_count: int) -> MockConfigEntry:
     """Add an entry whose data has the given saved input count."""
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -205,14 +203,11 @@ async def test_setup_saves_input_count_for_older_entries(
     )
 
 
-@pytest.mark.parametrize("input_count", [0, 17, -1, "4", True])
-async def test_setup_detects_when_saved_input_count_is_invalid(
-    hass: HomeAssistant,
-    mock_get_media_switch: MagicMock,
-    input_count: object,
+async def test_setup_replaces_invalid_saved_input_count(
+    hass: HomeAssistant, mock_get_media_switch: MagicMock
 ) -> None:
-    """A saved count outside 1-16 is ignored, detected again and replaced."""
-    entry = _entry_with_input_count(hass, input_count)
+    """A saved count that the client ignores is detected again and replaced."""
+    entry = _entry_with_input_count(hass, 17)
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

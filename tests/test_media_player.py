@@ -125,7 +125,7 @@ async def test_named_sources(
     assert _attribute(hass, ATTR_INPUT_SOURCE) == "Desktop"
     assert _attribute(hass, ATTR_INPUT_SOURCE_LIST) == ["Desktop", "2", "Laptop", "4"]
 
-    for source, expected in (("Laptop", 3), ("2", 2)):
+    for source, expected in (("Laptop", 3), ("2", 2), ("3", 3)):
         await _select_source(hass, source)
 
         assert fake_switch.calls[-1] == ("select_source", expected)

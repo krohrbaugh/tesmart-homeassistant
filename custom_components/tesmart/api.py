@@ -104,12 +104,19 @@ class TesmartApiClient:
         """Select the specified input source."""
         try:
             source_number = int(source)
-            self._device_io(self._device.select_source, source_number)
-            self._attr_selected_source = str(self._device.selected_source)
         except ValueError as exception:
             msg = f"Invalid source identifier '{source}'."
             LOGGER.warning(msg)
             raise TesmartApiClientError(msg) from exception
+
+        # `teeheesmart` would switch to the nearest valid input instead
+        if not 1 <= source_number <= self.input_count:
+            msg = f"Invalid source '{source}'."
+            LOGGER.warning(msg)
+            raise TesmartApiClientError(msg)
+
+        self._device_io(self._device.select_source, source_number)
+        self._attr_selected_source = str(self._device.selected_source)
 
     def set_buzzer_muting(self, *, is_muted: bool) -> None:
         """Configure button muting."""
