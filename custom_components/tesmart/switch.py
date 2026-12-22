@@ -22,14 +22,12 @@ SWITCHES = (
     SwitchEntityDescription(
         has_entity_name=True,
         key="buzzer_enabled",
-        name="Buzzer Enabled",
-        icon="mdi:volume-high",
+        translation_key="buzzer_enabled",
     ),
     SwitchEntityDescription(
         has_entity_name=True,
         key="auto_input_detection",
-        name="Auto Input Detection",
-        icon="mdi:refresh-auto",
+        translation_key="auto_input_detection",
     ),
 )
 
@@ -67,11 +65,6 @@ class TesmartSwitchEntity(TesmartSettingEntity, SwitchEntity):
         super().__init__(coordinator)
         # Home Assistant pattern: narrows the entity description type
         self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
-        self._attr_name = (
-            entity_description.name
-            if isinstance(entity_description.name, str)
-            else None
-        )
         self._attr_unique_id = (
             f"{coordinator.config_entry.entry_id}_{entity_description.key}"
         )
@@ -110,7 +103,7 @@ class TesmartSwitchEntity(TesmartSettingEntity, SwitchEntity):
     def _set(self, *, is_on: bool) -> None:
         try:
             match self.entity_description.key:
-                # Switch defined as `Buzzer Enabled`, so turning it on UNmutes buzzer
+                # Switch defined as `Buzzer enabled`, so turning it on UNmutes buzzer
                 case "buzzer_enabled":
                     self._client.set_buzzer_muting(is_muted=(not is_on))
                 case "auto_input_detection":
