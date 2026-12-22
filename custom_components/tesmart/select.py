@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 LED_TIMEOUT_OPTIONS = {
-    "Off": 0,
+    "never": 0,
     "10s": 10,
     "30s": 30,
 }
