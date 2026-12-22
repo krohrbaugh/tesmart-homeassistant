@@ -16,12 +16,10 @@ TCP._
 Platform | Description
 -- | --
 `media_player` | Select media source.
-`switch` | Configure [buzzer and input auto detection](#buzzer-input-detection-and-led-timeout-settings).
-`select` | Configure [LED timeout](#buzzer-input-detection-and-led-timeout-settings).
+`switch` | Configure [buzzer and input auto detection](README.md#buzzer-input-detection-and-led-timeout-settings).
+`select` | Configure [LED timeout](README.md#buzzer-input-detection-and-led-timeout-settings).
 
-## Installation
-
-### Prerequisites
+## Prerequisites
 
 Before installing the integration in Home Assistant (HA), you'll need to:
 
@@ -34,52 +32,25 @@ configuring via software. This should also be outlined in your device's manual.
 1. Ensure that your TESmart switch is reachable via the IP that you have
 configured for it.
 
-```sh
-ping $IP_OF_SWITCH
+<!-- ha-marketplace:exclude-start -->
+## Installation
 
-# Success :)
-# PING $IP_OF_SWITCH ($IP_OF_SWITCH): 56 data bytes
-# 64 bytes from $IP_OF_SWITCH: icmp_seq=0 ttl=100 time=1.139 ms
-# 64 bytes from $IP_OF_SWITCH: icmp_seq=1 ttl=100 time=1.121 ms
+[![Open your Home Assistant instance and open this repository in the Marketplace.][marketplace-badge]][marketplace-link]
 
-# Failure :(
-# PING $IP_OF_SWITCH ($IP_OF_SWITCH): 56 data bytes
-# Request timeout for icmp_seq 0
-# Request timeout for icmp_seq 0
-```
+1. Click the button above to open this repository in the Home Assistant
+Marketplace. If asked, add it as a custom repository, which needs a GitHub
+connection.
+1. Click "Install".
+1. Once it's installed, click the button below to add your TESmart switch. A
+first install doesn't need a restart.
 
-### Install the integration in Home Assistant
+[![Open your Home Assistant instance and start setting up TESmart.][setup-badge]][setup-link]
 
-#### HACS custom repo
+Updates appear in "Settings" -> "Updates". Restart Home Assistant after
+updating or uninstalling the integration.
+<!-- ha-marketplace:exclude-end -->
 
-1. From the Home Assistant Community Store (HACS) page, click the triple-dot
-menu in the top-right, and select "Custom repositories".
-1. Enter the URL to this repository, and select "Integration" in the category
-drop-down. Click "Add".
-1. The window will reload and show "TESmart Integration" with a trash can next to
-it.  This means the custom repository has been added. Close the "Custom
-repositories" dialog.
-1. In the search box, enter "TESmart", and click on the integration to load the
-description.
-1. Click "Download" in the lower right corner, then confirm the download in the dialog
-that appears.
-1. The integration files should download to `custom_components/tesmart`.
-1. Restart Home Assistant to activate the integration.
-
-#### Manual install
-
-1. Using your tool of choice, open the directory (folder) for your HA
-configuration (where you find `configuration.yaml`).
-1. If you do not have a `custom_components` directory (folder) there, you need
-to create it.
-1. In the `custom_components` directory (folder) create a new folder called
-`tesmart`.
-1. Download _all_ the files from the `custom_components/tesmart/` directory
-(folder) in this repository.
-1. Place the files you downloaded in the new directory (folder) you created.
-1. Restart Home Assistant
-
-### Configuration of a device is done in the UI
+## Configuration of a device is done in the UI
 
 1. In the HA UI go to "Settings" -> "Devices & Services", then click "+ Add
 Integration" and search for "TESmart"
@@ -165,6 +136,7 @@ you add a device and again whenever you reconfigure it, not on restarts or
 reloads. If the input count shown for a device is wrong, reconfigure it with
 the same address to detect the count again.
 
+<!-- ha-marketplace:exclude-start -->
 ## Development workflow
 
 Project workflow scripts will create a Python virtual environment in `.venv` and
@@ -258,6 +230,7 @@ Workspace in Container" from the Command Palette.
 
 If you want to contribute to this please read the
 [Contribution guidelines](CONTRIBUTING.md).
+<!-- ha-marketplace:exclude-end -->
 
 ***
 
@@ -272,8 +245,12 @@ If you want to contribute to this please read the
 [hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
 [license-shield]: https://img.shields.io/github/license/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-Kevin%20Rohrbaugh%20%40krohrbaugh-blue.svg?style=for-the-badge
+[marketplace-badge]: https://my.home-assistant.io/badges/marketplace_repository.svg
+[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=krohrbaugh&repository=tesmart-homeassistant&category=integration
 [python-install]: https://www.python.org/downloads/
 [releases]: https://github.com/krohrbaugh/tesmart-homeassistant/releases
 [releases-shield]: https://img.shields.io/github/release/krohrbaugh/tesmart-homeassistant.svg?style=for-the-badge
+[setup-badge]: https://my.home-assistant.io/badges/config_flow_start.svg
+[setup-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=tesmart
 [shellcheck-install]: https://github.com/koalaman/shellcheck
 [tesmart-integration]: https://github.com/krohrbaugh/tesmart-homeassistant
