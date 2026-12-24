@@ -67,6 +67,9 @@ class TesmartConfigData:
 class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for TESmart integration."""
 
+    # Config entry versions, and what `async_migrate_entry()` does to reach them:
+    #   1.1: The original version, used up to v0.8.5
+    #   1.2: Removes the "Auto input detection" entity, which v1.0 no longer has
     VERSION = 1
     MINOR_VERSION = 2
 
