@@ -1,11 +1,11 @@
 """
 Capture the README screenshots in `assets/images`.
 
-Starts a throwaway Home Assistant instance with this integration and a fake
-switch, then uses Playwright to capture the config flow form, the device page,
-the source selection dialog and the reconfigure form. Nothing outside a
-temporary directory is touched, so it is safe to run next to a development
-instance.
+Starts a throwaway Home Assistant instance with this integration and a
+simulated switch, then uses Playwright to capture the config flow form, the
+device page, the source selection dialog and the reconfigure form. Nothing
+outside a temporary directory is touched, so it is safe to run next to a
+development instance.
 
 Run it in the devcontainer through `scripts/screenshots`.
 """
@@ -31,8 +31,6 @@ from playwright.async_api import (
     async_playwright,
 )
 
-from tools.fake_switch import FakeSwitch
-
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
@@ -49,7 +47,7 @@ PASSWORD = "screenshots"  # noqa: S105 - throwaway instance on localhost
 # What the screenshots show
 SWITCH_INPUTS = 16
 SWITCH_IP_SHOWN = "10.0.0.20"
-SWITCH_PORT_SHOWN = "5000"  # reconfigure form, not the fake switch's port
+SWITCH_PORT_SHOWN = "5000"  # reconfigure form, not the simulated switch's port
 DEVICE_NAME = "HDMI Switch"
 AREA_NAME = "Game Room"
 LED_TIMEOUT_SHOWN = "10s"
@@ -81,6 +79,7 @@ logger:
 """
 
 STARTUP_TIMEOUT_SEC = 300
+SWITCH_STARTUP_TIMEOUT_SEC = 10
 LOG_TAIL_LINES = 40
 UI_TIMEOUT_MS = 30_000
 VIEWPORT: ViewportSize = {"width": 1280, "height": 1000}
@@ -123,6 +122,47 @@ def _write_config(config_dir: Path, port: int) -> None:
     (custom_components / "tesmart").symlink_to(
         PROJECT_DIR / "custom_components" / "tesmart"
     )
+
+
+@contextlib.asynccontextmanager
+async def _simulated_switch(log_dir: Path) -> AsyncGenerator[int]:
+    """Run teeheesmart's simulated switch until the context exits, yielding its port."""
+    port = _free_port()
+    log_path = log_dir / "switch.log"
+    with log_path.open("w") as log:
+        process = await asyncio.create_subprocess_exec(
+            "teeheesmart",
+            "simulate",
+            "--port",
+            str(port),
+            "--inputs",
+            str(SWITCH_INPUTS),
+            stdout=log,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            try:
+                async with asyncio.timeout(SWITCH_STARTUP_TIMEOUT_SEC):
+                    await _wait_until_listening(port, process)
+            except (RuntimeError, TimeoutError) as err:
+                # The log is deleted with the temporary directory, so show it now
+                msg = f"The simulated switch did not start:\n{_tail(log_path)}"
+                raise RuntimeError(msg) from err
+            yield port
+        finally:
+            await _stop(process)
+
+
+async def _wait_until_listening(port: int, process: asyncio.subprocess.Process) -> None:
+    while process.returncode is None:
+        with contextlib.suppress(ConnectionRefusedError):
+            _, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.close()
+            await writer.wait_closed()
+            return
+        await asyncio.sleep(0.1)
+    msg = f"Exited with code {process.returncode}."
+    raise RuntimeError(msg)
 
 
 @contextlib.asynccontextmanager
@@ -286,7 +326,7 @@ async def _websocket(instance: Instance, *messages: dict[str, Any]) -> list[Any]
 
 
 async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str, str]:
-    """Add the fake switch the way a user would; return entry, device, entity IDs."""
+    """Add the switch the way a user would; return entry, device, entity IDs."""
     flow = await instance.rest(
         "POST", "/api/config/config_entries/flow", json={"handler": "tesmart"}
     )
@@ -487,17 +527,14 @@ def _union(*boxes: FloatRect) -> FloatRect:
 
 async def capture(output_dir: Path) -> None:
     """Capture all screenshots into `output_dir`, which must exist."""
-    with (
-        tempfile.TemporaryDirectory(prefix="tesmart-screenshots-") as config_dir,
-        FakeSwitch(inputs=SWITCH_INPUTS) as switch,
-    ):
-        switch.start()
+    with tempfile.TemporaryDirectory(prefix="tesmart-screenshots-") as config_dir:
         async with (
+            _simulated_switch(Path(config_dir)) as switch_port,
             _home_assistant(Path(config_dir)) as url,
             aiohttp.ClientSession() as session,
         ):
             instance = await _onboard(url, session)
-            entry_id, device_id, entity_id = await _add_device(instance, switch.port)
+            entry_id, device_id, entity_id = await _add_device(instance, switch_port)
 
             async with _browser_page(instance) as page:
                 LOGGER.info("Capturing screenshots into %s", output_dir)
@@ -525,7 +562,6 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    logging.getLogger("fake_switch").setLevel(logging.WARNING)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     asyncio.run(capture(args.output_dir))
     LOGGER.info("Done.")
