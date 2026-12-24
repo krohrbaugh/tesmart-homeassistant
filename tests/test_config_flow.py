@@ -1,7 +1,9 @@
 """Tests for the TESmart config flow."""
 
-from typing import TYPE_CHECKING
-from unittest.mock import call, patch
+import threading
+from itertools import chain, repeat
+from typing import TYPE_CHECKING, Any
+from unittest.mock import DEFAULT, call, patch
 
 import pytest
 from homeassistant import config_entries
@@ -19,16 +21,29 @@ from custom_components.tesmart.const import (
 )
 
 if TYPE_CHECKING:
-    from typing import Any
+    from collections.abc import Callable
     from unittest.mock import MagicMock
 
     from homeassistant.core import HomeAssistant
+
+    from .conftest import FakeMediaSwitch
 
 
 USER_INPUT = {CONF_IP_ADDRESS: " 10.0.0.5 ", CONF_PORT: 5000.0}
 DETECTED = 4  # Inputs on the fake switch
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
+
+
+async def _submit(
+    hass: HomeAssistant, flow_id: str, user_input: dict[str, Any]
+) -> config_entries.ConfigFlowResult:
+    """Submit a form, wait for the progress step to finish, and return the result."""
+    result = await hass.config_entries.flow.async_configure(flow_id, user_input)
+    if result.get("type") is FlowResultType.SHOW_PROGRESS:
+        await hass.async_block_till_done()
+        result = await hass.config_entries.flow.async_configure(flow_id)
+    return result
 
 
 async def test_user_flow_creates_entry(
@@ -45,9 +60,7 @@ async def test_user_flow_creates_entry(
     assert {str(key) for key in data_schema.schema} == {CONF_IP_ADDRESS, CONF_PORT}
 
     with patch("custom_components.tesmart.async_setup_entry", return_value=True):
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], USER_INPUT
-        )
+        result = await _submit(hass, result["flow_id"], USER_INPUT)
 
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     assert result.get("title") == "TESmart"
@@ -76,9 +89,7 @@ async def test_adding_device_detects_inputs_once(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], USER_INPUT
-    )
+    result = await _submit(hass, result["flow_id"], USER_INPUT)
     await hass.async_block_till_done()
 
     entry = result.get("result")
@@ -99,9 +110,7 @@ async def test_user_flow_connection_error(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], USER_INPUT
-    )
+    result = await _submit(hass, result["flow_id"], USER_INPUT)
 
     assert result.get("type") is FlowResultType.FORM
     assert result.get("errors") == {"base": "connection"}
@@ -116,27 +125,145 @@ async def test_user_flow_unreachable_host(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], USER_INPUT
-    )
+    result = await _submit(hass, result["flow_id"], USER_INPUT)
 
     assert result.get("errors") == {"base": "connection"}
 
 
+@pytest.mark.parametrize("error", [ValueError("bad url"), RuntimeError("a bug")])
 async def test_user_flow_unknown_error(
     hass: HomeAssistant,
     mock_get_media_switch: MagicMock,
+    error: Exception,
 ) -> None:
-    """Unexpected errors map to the unknown error."""
-    mock_get_media_switch.side_effect = ValueError("bad url")
+    """Unexpected errors map to the unknown error, so progress always ends."""
+    mock_get_media_switch.side_effect = error
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], USER_INPUT
-    )
+    result = await _submit(hass, result["flow_id"], USER_INPUT)
 
     assert result.get("errors") == {"base": "unknown"}
+
+
+async def _open_form(
+    hass: HomeAssistant, entry: MockConfigEntry | None
+) -> config_entries.ConfigFlowResult:
+    """Open the form that reconfigures `entry`, or adds a switch without one."""
+    if entry is not None:
+        return await entry.start_reconfigure_flow(hass)
+    return await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+
+@pytest.fixture(params=["user", "reconfigure"])
+def form_entry(
+    request: pytest.FixtureRequest, hass: HomeAssistant
+) -> MockConfigEntry | None:
+    """Run a test for both forms: the entry to reconfigure, or None to add one."""
+    if request.param == "user":
+        return None
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=NAME,
+        data={CONF_IP_ADDRESS: "10.0.0.4", CONF_PORT: 5000},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_progress_is_shown_while_connecting(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    fake_switch: FakeMediaSwitch,
+    form_entry: MockConfigEntry | None,
+) -> None:
+    """Progress is shown until the device answers, then the result is saved."""
+    connecting = threading.Event()
+    answered = threading.Event()
+
+    def answer(*_args: object, **_kwargs: object) -> FakeMediaSwitch:
+        connecting.set()
+        answered.wait(timeout=10)
+        return fake_switch
+
+    mock_get_media_switch.side_effect = answer
+    flow_id = (await _open_form(hass, form_entry))["flow_id"]
+    try:
+        result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+        assert result.get("type") is FlowResultType.SHOW_PROGRESS
+        assert result.get("progress_action") == "connect"
+
+        await hass.async_add_executor_job(connecting.wait, 10)
+
+        # Asking again, as reloading the page does, doesn't connect again
+        result = await hass.config_entries.flow.async_configure(flow_id)
+        assert result.get("type") is FlowResultType.SHOW_PROGRESS
+        assert mock_get_media_switch.call_count == 1
+    finally:
+        answered.set()
+
+    await hass.async_block_till_done()
+    result = await hass.config_entries.flow.async_configure(flow_id)
+    await hass.async_block_till_done()
+
+    if form_entry is None:
+        assert result.get("type") is FlowResultType.CREATE_ENTRY
+    else:
+        assert result.get("reason") == "reconfigure_successful"
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    assert entry.data == {
+        CONF_IP_ADDRESS: "10.0.0.5",
+        CONF_PORT: 5000,
+        CONF_INPUT_COUNT: DETECTED,
+    }
+
+
+async def test_submitting_again_after_an_error(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    form_entry: MockConfigEntry | None,
+) -> None:
+    """The form can be corrected and submitted again after a failed connection."""
+    mock_get_media_switch.side_effect = ConnectionRefusedError("refused")
+    flow_id = (await _open_form(hass, form_entry))["flow_id"]
+    result = await _submit(hass, flow_id, {CONF_IP_ADDRESS: "10.0.0.8"})
+    assert result.get("errors") == {"base": "connection"}
+
+    mock_get_media_switch.side_effect = None
+    await _submit(hass, flow_id, USER_INPUT)
+    await hass.async_block_till_done()
+
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    assert entry.data[CONF_IP_ADDRESS] == "10.0.0.5"
+
+
+async def test_immediate_failure_connects_once(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    form_entry: MockConfigEntry | None,
+) -> None:
+    """
+    A connection that fails before progress is shown isn't tried again.
+
+    Home Assistant passes the submitted input to the form's step a second time.
+    """
+
+    async def run_now(target: Callable[..., Any], *args: Any) -> Any:
+        return target(*args)
+
+    # A second attempt would succeed, and not return to the form
+    mock_get_media_switch.side_effect = chain(
+        [ConnectionRefusedError("refused")], repeat(DEFAULT)
+    )
+    flow_id = (await _open_form(hass, form_entry))["flow_id"]
+    with patch.object(hass, "async_add_executor_job", run_now):
+        result = await hass.config_entries.flow.async_configure(flow_id, USER_INPUT)
+
+    assert result.get("type") is FlowResultType.FORM
+    assert result.get("errors") == {"base": "connection"}
+    assert mock_get_media_switch.call_count == 1
 
 
 @pytest.mark.usefixtures("config_entry")
@@ -148,14 +275,62 @@ async def test_user_flow_aborts_on_duplicate_host(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], USER_INPUT
-    )
+    result = await _submit(hass, result["flow_id"], USER_INPUT)
 
     assert result.get("type") is FlowResultType.ABORT
     assert result.get("reason") == "already_configured"
 
     mock_get_media_switch.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("second_address", "second_result"),
+    [
+        ("10.0.0.6", FlowResultType.CREATE_ENTRY),
+        ("10.0.0.5", FlowResultType.ABORT),
+    ],
+    ids=["other_address", "same_address"],
+)
+async def test_two_flows_at_once(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    fake_switch: FakeMediaSwitch,
+    second_address: str,
+    second_result: FlowResultType,
+) -> None:
+    """Two forms can connect at the same time, but not add the same address twice."""
+    answered = threading.Event()
+
+    def answer(*_args: object, **_kwargs: object) -> FakeMediaSwitch:
+        answered.wait(timeout=10)
+        return fake_switch
+
+    mock_get_media_switch.side_effect = answer
+    flow_ids = []
+    try:
+        for address in ("10.0.0.5", second_address):
+            flow_id = (await _open_form(hass, None))["flow_id"]
+            flow_ids.append(flow_id)
+            result = await hass.config_entries.flow.async_configure(
+                flow_id, {CONF_IP_ADDRESS: address}
+            )
+            assert result.get("type") is FlowResultType.SHOW_PROGRESS
+    finally:
+        answered.set()
+    await hass.async_block_till_done()
+
+    results = [
+        (await hass.config_entries.flow.async_configure(flow_id)).get("type")
+        for flow_id in flow_ids
+    ]
+    await hass.async_block_till_done()
+
+    assert results == [FlowResultType.CREATE_ENTRY, second_result]
+    addresses = {
+        entry.data[CONF_IP_ADDRESS]
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    }
+    assert addresses == {"10.0.0.5", second_address}
 
 
 async def test_new_entry_device_named_after_entry_title(
@@ -165,9 +340,7 @@ async def test_new_entry_device_named_after_entry_title(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], USER_INPUT
-    )
+    result = await _submit(hass, result["flow_id"], USER_INPUT)
     await hass.async_block_till_done()
 
     assert result.get("type") == FlowResultType.CREATE_ENTRY
@@ -190,9 +363,7 @@ async def test_two_devices_without_names(
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_IP_ADDRESS: host}
-        )
+        result = await _submit(hass, result["flow_id"], {CONF_IP_ADDRESS: host})
         await hass.async_block_till_done()
 
         assert result.get("type") == FlowResultType.CREATE_ENTRY
@@ -237,9 +408,7 @@ async def _reconfigure(
     result = await entry.start_reconfigure_flow(hass)
     assert result.get("type") is FlowResultType.FORM
     assert result.get("step_id") == "reconfigure"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input
-    )
+    result = await _submit(hass, result["flow_id"], user_input)
     await hass.async_block_till_done()
     return result
 

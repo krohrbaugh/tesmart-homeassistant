@@ -62,8 +62,9 @@ TESmart switch. The port is optional.
 
     **Figure 1:** New device configuration form.
 
-1. Click "Submit" to create the device. If successful, HA shows a dialog where you
-can name the device and assign it to an Area. Entity IDs are generated from these,
+1. Click "Submit" to create the device. HA shows its progress while it connects to
+the switch and detects its inputs. If successful, it shows a dialog where you can
+name the device and assign it to an Area. Entity IDs are generated from these,
 so a switch named "KVM" in the "Office" area becomes `media_player.office_kvm`.
 1. The integration entry is titled _TESmart_. To tell several switches apart on
 the integration's page, rename an entry from its menu.

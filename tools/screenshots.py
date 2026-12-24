@@ -335,6 +335,7 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str, s
         f"/api/config/config_entries/flow/{flow['flow_id']}",
         json={"ip_address": "127.0.0.1", "port": switch_port},
     )
+    result = await _wait_for_progress(instance, result)
     if result.get("type") != "create_entry":
         msg = f"Config flow did not create an entry: {result}"
         raise RuntimeError(msg)
@@ -387,6 +388,19 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str, s
         },
     )
     return entry_id, device_id, media_player
+
+
+async def _wait_for_progress(
+    instance: Instance, result: dict[str, Any]
+) -> dict[str, Any]:
+    """Return a config flow's next result once its progress step has finished."""
+    async with asyncio.timeout(STARTUP_TIMEOUT_SEC):
+        while result.get("type") == "progress":
+            await asyncio.sleep(0.5)
+            result = await instance.rest(
+                "GET", f"/api/config/config_entries/flow/{result['flow_id']}"
+            )
+    return result
 
 
 async def _set_source_aliases(

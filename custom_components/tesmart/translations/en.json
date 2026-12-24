@@ -26,6 +26,9 @@
                 }
             }
         },
+        "progress": {
+            "connect": "Connecting to the switch and detecting its inputs. Connected displays may switch inputs."
+        },
         "error": {
             "connection": "Unable to connect to the device.",
             "unknown": "Unknown error occurred."
