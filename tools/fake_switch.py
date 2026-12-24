@@ -30,7 +30,6 @@ CMD_CURRENT_ACTIVE_INPUT = 0x11
 SETTING_NAMES = {
     0x02: "buzzer enabled",
     0x03: "LED timeout (seconds)",
-    0x81: "input auto-detection",
 }
 
 

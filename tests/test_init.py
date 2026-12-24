@@ -10,6 +10,7 @@ from homeassistant.const import (
     CONF_PORT,
     STATE_ON,
     STATE_UNAVAILABLE,
+    Platform,
 )
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -86,6 +87,61 @@ async def test_setup_retries_when_offline(
     await hass.async_block_till_done()
 
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+def _register_settings_switches(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> tuple[str, str]:
+    """
+    Register the switch entities as versions before v1.0 did.
+
+    Returns the entity IDs for auto input detection and the buzzer, which are
+    renamed to check that entities are found by their unique ID.
+    """
+    entity_registry = er.async_get(hass)
+    auto_detect, buzzer = (
+        entity_registry.async_get_or_create(
+            Platform.SWITCH,
+            DOMAIN,
+            f"{entry.entry_id}_{key}",
+            suggested_object_id=f"renamed_{key}",
+            config_entry=entry,
+        ).entity_id
+        for key in ("auto_input_detection", "buzzer_enabled")
+    )
+    return auto_detect, buzzer
+
+
+async def test_setup_removes_auto_input_detection_entity(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Updating removes the old entity, and leaves the buzzer entity alone."""
+    auto_detect, buzzer = _register_settings_switches(hass, config_entry)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert er.async_get(hass).async_get(auto_detect) is None
+    assert hass.states.get(auto_detect) is None
+    assert er.async_get(hass).async_get(buzzer) is not None
+    assert hass.states.get(buzzer) is not None
+
+
+async def test_setup_removes_auto_input_detection_entity_when_offline(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_get_media_switch: MagicMock,
+) -> None:
+    """The old entity is removed even if the device can't be reached."""
+    auto_detect, buzzer = _register_settings_switches(hass, config_entry)
+    mock_get_media_switch.side_effect = ConnectionRefusedError("refused")
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert er.async_get(hass).async_get(auto_detect) is None
+    assert er.async_get(hass).async_get(buzzer) is not None
 
 
 async def _advance_to_next_poll(hass: HomeAssistant) -> None:
