@@ -67,12 +67,6 @@ class FakeMediaSwitch(MediaSwitch):
         self.calls.append(("set_led_timeout_seconds", led_timeout_seconds))
 
     @override
-    def set_auto_input_detection(self, enable_auto_input_detection: bool) -> None:
-        """Enable or disable input auto-detection."""
-        self._io()
-        self.calls.append(("set_auto_input_detection", enable_auto_input_detection))
-
-    @override
     def update(self) -> None:
         """Refresh device state."""
         self._io()
@@ -85,7 +79,9 @@ class FakeMediaSwitch(MediaSwitch):
 @pytest.fixture
 def fake_switch() -> FakeMediaSwitch:
     """Return a fake four-input switch."""
-    return FakeMediaSwitch()
+    # teeheesmart 0.9.5 still declares `set_auto_input_detection()`, which the
+    # integration doesn't use. The ignore can go once teeheesmart is v1.0.
+    return FakeMediaSwitch()  # pyrefly: ignore[bad-instantiation]
 
 
 @pytest.fixture

@@ -24,11 +24,6 @@ SWITCHES = (
         key="buzzer_enabled",
         translation_key="buzzer_enabled",
     ),
-    SwitchEntityDescription(
-        has_entity_name=True,
-        key="auto_input_detection",
-        translation_key="auto_input_detection",
-    ),
 )
 
 
@@ -106,8 +101,6 @@ class TesmartSwitchEntity(TesmartSettingEntity, SwitchEntity):
                 # Switch defined as `Buzzer enabled`, so turning it on UNmutes buzzer
                 case "buzzer_enabled":
                     self._client.set_buzzer_muting(is_muted=(not is_on))
-                case "auto_input_detection":
-                    self._client.set_auto_input_detection(enable_detection=is_on)
         except TesmartApiClientError as exception:
             error_message = str(exception)
             raise HomeAssistantError(error_message) from exception

@@ -46,9 +46,6 @@
             }
         },
         "switch": {
-            "auto_input_detection": {
-                "name": "Auto input detection"
-            },
             "buzzer_enabled": {
                 "name": "Buzzer enabled"
             }

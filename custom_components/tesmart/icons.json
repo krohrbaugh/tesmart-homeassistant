@@ -6,9 +6,6 @@
             }
         },
         "switch": {
-            "auto_input_detection": {
-                "default": "mdi:refresh-auto"
-            },
             "buzzer_enabled": {
                 "default": "mdi:volume-high"
             }

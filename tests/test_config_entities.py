@@ -1,4 +1,4 @@
-"""Tests for the buzzer, auto-detect and LED timeout entities."""
+"""Tests for the buzzer and LED timeout entities."""
 
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
@@ -41,7 +41,6 @@ if TYPE_CHECKING:
 
 
 BUZZER = "switch.tesmart_buzzer_enabled"
-AUTO_DETECT = "switch.tesmart_auto_input_detection"
 LED_TIMEOUT = "select.tesmart_led_timeout"
 
 pytestmark = pytest.mark.usefixtures("mock_get_media_switch")
@@ -58,38 +57,36 @@ async def test_initial_state_is_unknown_and_assumed(
     """With nothing sent yet, the state is unknown rather than a guess."""
     await _setup(hass, config_entry)
 
-    for entity_id in (BUZZER, AUTO_DETECT, LED_TIMEOUT):
+    for entity_id in (BUZZER, LED_TIMEOUT):
         state = hass.states.get(entity_id)
         assert state is not None
         assert state.state == STATE_UNKNOWN
         assert state.attributes[ATTR_ASSUMED_STATE] is True
 
 
-async def test_switches_send_and_report(
+@pytest.mark.parametrize(
+    ("service", "expected_state"),
+    [(SERVICE_TURN_ON, STATE_ON), (SERVICE_TURN_OFF, STATE_OFF)],
+)
+async def test_buzzer_sends_and_reports(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_switch: FakeMediaSwitch,
+    service: str,
+    expected_state: str,
 ) -> None:
-    """Switches send the right command and report the value sent."""
+    """The buzzer switch sends the right command and reports the value sent."""
     await _setup(hass, config_entry)
 
     await hass.services.async_call(
-        SWITCH_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: BUZZER}, blocking=True
-    )
-    await hass.services.async_call(
-        SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: AUTO_DETECT}, blocking=True
+        SWITCH_DOMAIN, service, {ATTR_ENTITY_ID: BUZZER}, blocking=True
     )
 
-    assert ("set_buzzer_muting", True) in fake_switch.calls
-    assert ("set_auto_input_detection", True) in fake_switch.calls
-
+    is_muted = expected_state == STATE_OFF
+    assert ("set_buzzer_muting", is_muted) in fake_switch.calls
     buzzer_state = hass.states.get(BUZZER)
     assert buzzer_state is not None
-    assert buzzer_state.state == STATE_OFF
-
-    auto_detect_state = hass.states.get(AUTO_DETECT)
-    assert auto_detect_state is not None
-    assert auto_detect_state.state == STATE_ON
+    assert buzzer_state.state == expected_state
 
 
 @pytest.mark.parametrize(
@@ -128,7 +125,6 @@ async def test_state_saved_by_earlier_version_is_restored(
         hass,
         (
             State(BUZZER, STATE_OFF),
-            State(AUTO_DETECT, STATE_ON),
             State(LED_TIMEOUT, "30s"),
         ),
     )
@@ -137,9 +133,6 @@ async def test_state_saved_by_earlier_version_is_restored(
     buzzer_state = hass.states.get(BUZZER)
     assert buzzer_state is not None
     assert buzzer_state.state == STATE_OFF
-    auto_detect_state = hass.states.get(AUTO_DETECT)
-    assert auto_detect_state is not None
-    assert auto_detect_state.state == STATE_ON
     led_timeout_state = hass.states.get(LED_TIMEOUT)
     assert led_timeout_state is not None
     assert led_timeout_state.state == "30s"
@@ -155,7 +148,6 @@ async def _send_assumed_state_values(hass: HomeAssistant) -> None:
     """
     for domain, service, data in (
         (SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: BUZZER}),
-        (SWITCH_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: AUTO_DETECT}),
         (
             SELECT_DOMAIN,
             SERVICE_SELECT_OPTION,
@@ -179,7 +171,6 @@ async def _go_offline(hass: HomeAssistant, fake_switch: FakeMediaSwitch) -> None
     _assert_assumed_states(
         hass,
         buzzer=STATE_UNAVAILABLE,
-        auto_detect=STATE_UNAVAILABLE,
         led_timeout=STATE_UNAVAILABLE,
     )
 
@@ -191,11 +182,10 @@ async def _go_online(hass: HomeAssistant, fake_switch: FakeMediaSwitch) -> None:
 
 
 def _assert_assumed_states(
-    hass: HomeAssistant, *, buzzer: str, auto_detect: str, led_timeout: str
+    hass: HomeAssistant, *, buzzer: str, led_timeout: str
 ) -> None:
     for entity_id, expected in (
         (BUZZER, buzzer),
-        (AUTO_DETECT, auto_detect),
         (LED_TIMEOUT, led_timeout),
     ):
         state = hass.states.get(entity_id)
@@ -220,9 +210,7 @@ async def test_values_survive_reload_while_offline(
     await _go_online(hass, fake_switch)
     assert config_entry.state is ConfigEntryState.LOADED
 
-    _assert_assumed_states(
-        hass, buzzer=STATE_ON, auto_detect=STATE_OFF, led_timeout="10s"
-    )
+    _assert_assumed_states(hass, buzzer=STATE_ON, led_timeout="10s")
 
 
 async def test_values_survive_restart_while_offline(
@@ -245,9 +233,7 @@ async def test_values_survive_restart_while_offline(
     await _go_online(hass, fake_switch)
     await _setup(hass, config_entry)
 
-    _assert_assumed_states(
-        hass, buzzer=STATE_ON, auto_detect=STATE_OFF, led_timeout="10s"
-    )
+    _assert_assumed_states(hass, buzzer=STATE_ON, led_timeout="10s")
 
 
 async def test_unset_values_stay_unknown_after_reload_while_offline(
@@ -269,7 +255,6 @@ async def test_unset_values_stay_unknown_after_reload_while_offline(
     _assert_assumed_states(
         hass,
         buzzer=STATE_UNKNOWN,
-        auto_detect=STATE_UNKNOWN,
         led_timeout=STATE_UNKNOWN,
     )
 

@@ -117,10 +117,6 @@ class TesmartApiClient:
         """Configure LED timeout."""
         self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
 
-    def set_auto_input_detection(self, *, enable_detection: bool) -> None:
-        """Configure auto input detection."""
-        self._device_io(self._device.set_auto_input_detection, enable_detection)
-
     @property
     def state(self) -> TesmartApiState:
         """Current device state serialized to a dictionary."""
