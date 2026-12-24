@@ -1,6 +1,9 @@
 {
   "domain": "tesmart",
   "name": "TESmart",
+  "after_dependencies": [
+    "logbook"
+  ],
   "categories": [
     "media_entertainment"
   ],

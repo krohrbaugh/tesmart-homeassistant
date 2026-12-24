@@ -1,8 +1,11 @@
 """Tests for the media player."""
 
+import asyncio
+import threading
 from datetime import timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.components.media_player.const import (
@@ -18,10 +21,13 @@ from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_ENTITY_PICTURE,
     ATTR_SUPPORTED_FEATURES,
+    EVENT_LOGBOOK_ENTRY,
 )
+from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import translation
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import async_capture_events, async_fire_time_changed
 
 from custom_components.tesmart.artwork import render_tile
 from custom_components.tesmart.const import (
@@ -31,7 +37,7 @@ from custom_components.tesmart.const import (
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry, MockUser
     from pytest_homeassistant.typing import ClientSessionGenerator
 
     from .conftest import FakeMediaSwitch
@@ -56,12 +62,15 @@ async def _change_input(
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def _select_source(hass: HomeAssistant, source: str) -> None:
+async def _select_source(
+    hass: HomeAssistant, source: str, context: Context | None = None
+) -> None:
     await hass.services.async_call(
         MEDIA_PLAYER_DOMAIN,
         SERVICE_SELECT_SOURCE,
         {ATTR_ENTITY_ID: MEDIA_PLAYER, ATTR_INPUT_SOURCE: source},
         blocking=True,
+        context=context,
     )
     await hass.async_block_till_done()
 
@@ -246,3 +255,166 @@ async def test_no_picture_when_the_input_is_unknown(
     client = await hass_client()
     response = await client.get(f"/api/media_player_proxy/{MEDIA_PLAYER}")
     assert response.status == HTTPStatus.NOT_FOUND
+
+
+async def test_logs_a_change_from_home_assistant_once(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """The entry has the alias and the action's context; a poll adds no other."""
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_SOURCE_ALIAS: {"3": "Laptop"}}
+    )
+    await _setup(hass, config_entry)
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+    context = Context()
+
+    await _select_source(hass, "Laptop", context)
+    await _change_input(hass, fake_switch, 3)
+
+    assert len(entries) == 1
+    assert entries[0].data == {
+        "name": "TESmart",
+        "message": "Source → Laptop",
+        "entity_id": MEDIA_PLAYER,
+    }
+    assert entries[0].context is context
+
+
+async def test_logs_overlapping_changes_with_their_own_causes(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Two changes at the same time aren't blamed on the same action."""
+    await _setup(hass, config_entry)
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+    first, second = Context(), Context()
+
+    selecting, reply = threading.Event(), threading.Event()
+
+    def slow_select(source: int) -> None:
+        selecting.set()
+        reply.wait(timeout=5)
+        fake_switch.change_source_at_device(source)
+
+    with patch.object(fake_switch, "select_source", slow_select):
+        # Not tasks of `hass`, which `_select_source` waits for
+        selection = asyncio.create_task(_select_source(hass, "2", first))
+        await asyncio.to_thread(selecting.wait, 5)
+        other_selection = asyncio.create_task(_select_source(hass, "3", second))
+        # Time for the other action to reach the entity
+        await asyncio.sleep(0.1)
+        reply.set()
+        await asyncio.gather(selection, other_selection)
+
+    assert {entry.data["message"]: entry.context for entry in entries} == {
+        "Source → 2": first,
+        "Source → 3": second,
+    }
+
+
+async def test_logs_a_change_at_the_device_without_a_cause(
+    hass: HomeAssistant,
+    hass_admin_user: MockUser,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+) -> None:
+    """A recent action isn't blamed for a change made outside Home Assistant."""
+    await _setup(hass, config_entry)
+    context = Context(user_id=hass_admin_user.id)
+    await _select_source(hass, "3", context)
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+
+    await _change_input(hass, fake_switch, 2)
+
+    assert [entry.data["message"] for entry in entries] == ["Source → 2"]
+    assert entries[0].context.id != context.id
+    assert entries[0].context.user_id is None
+    assert entries[0].context.parent_id is None
+
+
+async def test_logs_nothing_when_the_input_has_not_changed(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Setup, a reload, reconnecting and selecting the same input log nothing."""
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+    await _setup(hass, config_entry)
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    await _select_source(hass, "1")
+    for offline in (True, False):
+        fake_switch.offline = offline
+        await config_entry.runtime_data.async_refresh()
+
+    assert entries == []
+
+
+async def test_logs_nothing_when_the_input_becomes_known(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Learning which input is selected isn't a change of input."""
+    fake_switch.change_source_at_device(0)
+    await _setup(hass, config_entry)
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+
+    await _change_input(hass, fake_switch, 2)
+
+    assert entries == []
+
+
+async def test_logs_nothing_when_selecting_fails(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """A failed selection isn't logged as a change."""
+    await _setup(hass, config_entry)
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+    fake_switch.offline = True
+
+    with pytest.raises(HomeAssistantError):
+        await _select_source(hass, "3")
+
+    assert entries == []
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"), [("de", "Quelle → 3"), ("not-a-language", "Source → 3")]
+)
+async def test_log_entry_uses_the_translated_word_for_source(
+    hass: HomeAssistant, config_entry: MockConfigEntry, language: str, expected: str
+) -> None:
+    """The word comes from Home Assistant, in its system language."""
+    await _setup(hass, config_entry)
+    hass.config.language = language
+    if language == "de":
+        await translation.async_load_integrations(hass, {MEDIA_PLAYER_DOMAIN})
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+
+    await _select_source(hass, "3")
+
+    assert [entry.data["message"] for entry in entries] == [expected]
+
+
+async def test_overlapping_poll_does_not_bring_back_the_old_input(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """A poll that began before a selection can't undo it or log a change."""
+    await _setup(hass, config_entry)
+    entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+    polling, reply = threading.Event(), threading.Event()
+
+    def slow_update() -> None:
+        source = fake_switch.selected_source
+        polling.set()
+        reply.wait(timeout=5)
+        fake_switch.change_source_at_device(source)
+
+    with patch.object(fake_switch, "update", slow_update):
+        poll = hass.async_create_task(config_entry.runtime_data.async_refresh())
+        await asyncio.to_thread(polling.wait, 5)
+        selection = asyncio.create_task(_select_source(hass, "3"))
+        # Time for the selection to reach the switch, if nothing holds it back
+        await asyncio.sleep(0.1)
+        reply.set()
+        await asyncio.gather(poll, selection)
+
+    assert _attribute(hass, ATTR_INPUT_SOURCE) == "3"
+    assert [entry.data["message"] for entry in entries] == ["Source → 3"]

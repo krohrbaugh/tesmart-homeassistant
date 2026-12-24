@@ -3,16 +3,21 @@
 import hashlib
 from typing import TYPE_CHECKING, Any, override
 
+from homeassistant.components.logbook import async_log_entry
 from homeassistant.components.media_player import (
     MediaPlayerEntity,
     MediaPlayerEntityDescription,
 )
 from homeassistant.components.media_player.const import (
+    ATTR_INPUT_SOURCE,
     MediaPlayerDeviceClass,
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
+from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.translation import async_get_cached_translations
 
 from .api import TesmartApiClientError, TesmartApiStateKeys
 from .artwork import ARTWORK_CONTENT_TYPE, render_tile
@@ -23,7 +28,7 @@ from .const import (
 from .entity import TesmartEntity
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import Context, HomeAssistant
     from homeassistant.helpers.entity_platform import (
         AddConfigEntryEntitiesCallback,
     )
@@ -31,6 +36,9 @@ if TYPE_CHECKING:
     from .config_entry import TesmartConfigEntry
     from .coordinator import TesmartDataUpdateCoordinator
 
+
+# The client reports this until the device has reported its input
+SOURCE_UNKNOWN = "0"
 
 ENTITY_DESCRIPTIONS = (
     MediaPlayerEntityDescription(
@@ -72,6 +80,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         super().__init__(coordinator)
         # Home Assistant pattern: narrows the entity description type
         self.entity_description = entity_description  # pyrefly: ignore[bad-override-mutable-attribute]
+        self._last_known_source = coordinator.data[TesmartApiStateKeys.SOURCE_SELECTED]
 
     @property
     @override
@@ -80,7 +89,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         selected: str | None = self._prop(TesmartApiStateKeys.SOURCE_SELECTED)
         if selected is None:
             return None
-        return self._source_alias_map.get(selected, selected)
+        return self._source_name(selected)
 
     @property
     @override
@@ -89,7 +98,7 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
         sources: list[str] | None = self._prop(TesmartApiStateKeys.SOURCE_LIST)
         if sources is None:
             return None
-        return [self._source_alias_map.get(source, source) for source in sources]
+        return [self._source_name(source) for source in sources]
 
     @property
     @override
@@ -135,8 +144,65 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
     @override
     async def async_select_source(self, source: str) -> None:
         """Select input source."""
-        await self.hass.async_add_executor_job(self.select_source, source)
-        self.coordinator.async_set_updated_data(self._client.state)
+        # Another action can replace the entity's context during the waits below
+        context = self._context
+        async with self.coordinator.source_lock:
+            await self.hass.async_add_executor_job(self.select_source, source)
+            self._log_source_change(self._client.selected_source, context)
+            self.coordinator.async_set_updated_data(self._client.state)
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Log an input that was changed outside Home Assistant."""
+        self._log_source_change(
+            self.coordinator.data[TesmartApiStateKeys.SOURCE_SELECTED]
+        )
+        super()._handle_coordinator_update()
+
+    @callback
+    def _log_source_change(self, selected: str, context: Context | None = None) -> None:
+        """
+        Add an activity log entry if the input has changed.
+
+        Home Assistant only logs changes to the state, which is always on. It
+        uses `context` to show who or what changed the input. Leave it out for
+        a change made outside Home Assistant.
+        """
+        previous = self._last_known_source
+        if selected in (previous, SOURCE_UNKNOWN):
+            return
+        self._last_known_source = selected
+        if previous == SOURCE_UNKNOWN:
+            return
+
+        state = self.hass.states.get(self.entity_id)
+        async_log_entry(
+            self.hass,
+            name=state.name if state is not None else self.entity_id,
+            message=f"{self._source_label} → {self._source_name(selected)}",
+            entity_id=self.entity_id,
+            context=context,
+        )
+
+    @property
+    def _source_label(self) -> str:
+        """Home Assistant's own name for the source attribute, translated."""
+        translations = async_get_cached_translations(
+            self.hass,
+            self.hass.config.language,
+            "entity_component",
+            MEDIA_PLAYER_DOMAIN,
+        )
+        key = (
+            f"component.{MEDIA_PLAYER_DOMAIN}.entity_component._"
+            f".state_attributes.{ATTR_INPUT_SOURCE}.name"
+        )
+        return translations.get(key, "Source")
+
+    def _source_name(self, source: str) -> str:
+        """Alias of an input, or its number if it has none."""
+        return self._source_alias_map.get(source, source)
 
     @property
     def _artwork(self) -> bytes | None:
