@@ -31,9 +31,6 @@ PLATFORMS: list[Platform] = [
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
 async def async_setup_entry(hass: HomeAssistant, entry: TesmartConfigEntry) -> bool:
     """Set up this integration using UI."""
-    # Before connecting, so it also happens while the device is offline
-    _async_remove_auto_input_detection(hass, entry)
-
     coordinator = TesmartDataUpdateCoordinator(
         hass=hass,
         config_entry=entry,
@@ -49,6 +46,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: TesmartConfigEntry) -> b
     _async_save_input_count(hass, entry, coordinator.client.input_count)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    return True
+
+
+# https://developers.home-assistant.io/docs/config_entries_index/#migrating-config-entries-to-a-new-version
+async def async_migrate_entry(hass: HomeAssistant, entry: TesmartConfigEntry) -> bool:
+    """Update an entry from an earlier version, before it is set up."""
+    if entry.version == 1 and entry.minor_version < 2:  # noqa: PLR2004
+        _async_remove_auto_input_detection(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
 
     return True
 
