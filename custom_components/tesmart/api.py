@@ -102,13 +102,6 @@ class TesmartApiClient:
             LOGGER.warning(msg)
             raise TesmartApiClientError(msg) from exception
 
-        # `teeheesmart` raises a `ValueError` for these, which `_device_io` would
-        # report as an unknown error
-        if not 1 <= source_number <= self.input_count:
-            msg = f"Invalid source '{source}'."
-            LOGGER.warning(msg)
-            raise TesmartApiClientError(msg)
-
         self._device_io(self._device.select_source, source_number)
         self._attr_selected_source = str(self._device.selected_source)
 
@@ -199,6 +192,12 @@ class TesmartApiClient:
                 f"Failed communicating with device at {self._device_url}: {exception}"
             )
             raise TesmartApiClientCommunicationError(error_message) from exception
+        except ValueError as exception:
+            # `teeheesmart` rejected a value, such as an input the device lacks
+            error_message = (
+                f"Invalid value for device at {self._device_url}: {exception}"
+            )
+            raise TesmartApiClientError(error_message) from exception
         except Exception as exception:
             error_message = (
                 f"Unknown error connecting to device at {self._device_url}: {exception}"

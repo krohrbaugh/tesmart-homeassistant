@@ -46,8 +46,13 @@ def test_select_source_out_of_range_raises(
     fake_switch.change_source_at_device(2)
     client.refresh_state()
 
-    with pytest.raises(TesmartApiClientError, match=f"Invalid source '{source}'"):
+    with pytest.raises(TesmartApiClientError) as exc_info:
         client.select_source(source)
+
+    assert str(exc_info.value) == (
+        "Invalid value for device at tcp://10.0.0.5: source must be between 1 and "
+        f"4, inclusive. Received: {source}"
+    )
 
     assert fake_switch.calls == []
     assert client.selected_source == "2"
@@ -104,6 +109,7 @@ def test_invalid_input_count_is_ignored(
         (ConnectionRefusedError("refused"), TesmartApiClientCommunicationError),
         (TimeoutError("timed out"), TesmartApiClientCommunicationError),
         (ValueError("bad url"), TesmartApiClientError),
+        (RuntimeError("unexpected"), TesmartApiClientError),
     ],
 )
 def test_connection_errors_are_translated(
