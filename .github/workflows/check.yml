@@ -59,7 +59,7 @@ jobs:
             requirements_dev.txt
 
       - name: Install requirements
-        run: scripts/setup
+        run: script/setup
 
       - name: Check Python version settings
         run: python3 tools/check_python_version.py
@@ -103,4 +103,4 @@ jobs:
           persist-credentials: false
 
       - name: Lint scripts
-        run: find scripts -type f ! -name "*.md" -exec shellcheck -x {} +
+        run: find script -type f ! -name "*.md" -exec shellcheck -x {} +

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Run unit tests
+# Lint, format and type check code
 #
 set -e
 set -o pipefail
@@ -8,4 +8,4 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-scripts/test
+script/check "$@"

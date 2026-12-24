@@ -17,8 +17,8 @@ Pull requests are the best way to propose changes to the codebase.
 
 1. Fork the repo and create your branch from `main`.
 2. If you've changed something, update the documentation.
-3. Make sure your code lints and type checks (using `scripts/check`).
-4. Make sure the existing unit tests pass (using `scripts/test`).
+3. Make sure your code lints and type checks (using `script/check`).
+4. Make sure the existing unit tests pass (using `script/test`).
 5. Add new unit tests for your feature.
 6. Open a pull request!
 
@@ -51,11 +51,11 @@ People *love* thorough bug reports. I'm not even kidding.
 ## Use a Consistent Coding Style
 
 Use [ruff](https://docs.astral.sh/ruff/) to lint and format the code, and
-[Pyrefly](https://pyrefly.org/) to type check it. `scripts/check` runs both,
+[Pyrefly](https://pyrefly.org/) to type check it. `script/check` runs both,
 and so does the Check workflow on every pull request.
 
 The project's Python version follows the minimum that the pinned Home Assistant
-version requires. `scripts/check --all` also checks that `.tool-versions`,
+version requires. `script/check --all` also checks that `.tool-versions`,
 `.devcontainer.json`, `.ruff.toml`, `pyrefly.toml` and `README.md` agree with
 it, and lints the scripts; the Check workflow always runs both.
 

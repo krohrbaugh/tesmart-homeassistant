@@ -8,9 +8,9 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-# shellcheck source=scripts/shared/common.sh
-source "$PROJECT_DIR/scripts/shared/common.sh"
-# shellcheck source=scripts/shared/devcontainer.sh
+# shellcheck source=script/shared/common.sh
+source "$PROJECT_DIR/script/shared/common.sh"
+# shellcheck source=script/shared/devcontainer.sh
 source "$SHARED_ROOT/devcontainer.sh"
 
 # Rebuild container

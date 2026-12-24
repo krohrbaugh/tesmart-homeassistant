@@ -9,9 +9,9 @@ PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
 # Install Python dependencies
-scripts/setup
+script/setup
 
-# Install the browser used by scripts/screenshots, and the system libraries it
+# Install the browser used by script/screenshots, and the system libraries it
 # needs (using sudo)
 python3 -m playwright install --with-deps chromium
 

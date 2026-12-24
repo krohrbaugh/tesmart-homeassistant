@@ -1,7 +1,7 @@
 {
     "name": "tesmart-homeassistant",
     "image": "mcr.microsoft.com/devcontainers/base:debian",
-    "postCreateCommand": "scripts/container/setup",
+    "postCreateCommand": "script/container/setup",
     "appPort": [
         "8123:8123"
     ],
