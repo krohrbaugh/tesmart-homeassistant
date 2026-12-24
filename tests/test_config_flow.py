@@ -283,6 +283,56 @@ async def test_user_flow_aborts_on_duplicate_host(
     mock_get_media_switch.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("second_address", "second_result"),
+    [
+        ("10.0.0.6", FlowResultType.CREATE_ENTRY),
+        ("10.0.0.5", FlowResultType.ABORT),
+    ],
+    ids=["other_address", "same_address"],
+)
+async def test_two_flows_at_once(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    fake_switch: FakeMediaSwitch,
+    second_address: str,
+    second_result: FlowResultType,
+) -> None:
+    """Two forms can connect at the same time, but not add the same address twice."""
+    answered = threading.Event()
+
+    def answer(*_args: object, **_kwargs: object) -> FakeMediaSwitch:
+        answered.wait(timeout=10)
+        return fake_switch
+
+    mock_get_media_switch.side_effect = answer
+    flow_ids = []
+    try:
+        for address in ("10.0.0.5", second_address):
+            flow_id = (await _open_form(hass, None))["flow_id"]
+            flow_ids.append(flow_id)
+            result = await hass.config_entries.flow.async_configure(
+                flow_id, {CONF_IP_ADDRESS: address}
+            )
+            assert result.get("type") is FlowResultType.SHOW_PROGRESS
+    finally:
+        answered.set()
+    await hass.async_block_till_done()
+
+    results = [
+        (await hass.config_entries.flow.async_configure(flow_id)).get("type")
+        for flow_id in flow_ids
+    ]
+    await hass.async_block_till_done()
+
+    assert results == [FlowResultType.CREATE_ENTRY, second_result]
+    addresses = {
+        entry.data[CONF_IP_ADDRESS]
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    }
+    assert addresses == {"10.0.0.5", second_address}
+
+
 async def test_new_entry_device_named_after_entry_title(
     hass: HomeAssistant,
 ) -> None:

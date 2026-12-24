@@ -134,21 +134,24 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     async def _async_submit(
         self, user_input: dict[str, Any]
     ) -> config_entries.ConfigFlowResult:
-        """
-        Start connecting to the submitted address.
-
-        Aborts the flow if another entry already uses the address. When
-        reconfiguring, the entry being changed is not counted.
-        """
+        """Start connecting to the submitted address."""
         self._user_input = user_input
         self._connect_error = None
         self._config_data = TesmartConfigData(
             ip_address=user_input[CONF_IP_ADDRESS],
             port=user_input.get(CONF_PORT),
         )
+        self._abort_if_address_used()
+        return await self.async_step_connect()
+
+    def _abort_if_address_used(self) -> None:
+        """
+        Abort the flow if another entry already uses the address.
+
+        When reconfiguring, the entry being changed is not counted.
+        """
         # Matches entries created before unique IDs existed as well.
         self._async_abort_entries_match({CONF_IP_ADDRESS: self._config_data.ip_address})
-        return await self.async_step_connect()
 
     async def async_step_connect(
         self, _user_input: dict[str, Any] | None = None
@@ -194,6 +197,9 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self, _user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Save the connection details."""
+        # Another flow, such as in a second tab, may have saved the same address
+        self._abort_if_address_used()
+
         data = self._config_data.to_mapping()
         if self.source == config_entries.SOURCE_RECONFIGURE:
             return self.async_update_reload_and_abort(
