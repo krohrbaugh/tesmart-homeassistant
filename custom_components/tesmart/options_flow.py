@@ -8,13 +8,13 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
+from teeheesmart import MAX_INPUT_COUNT
 
 from .const import (
     CONF_SCAN_INTERVAL_DEFAULT_SEC,
     CONF_SCAN_INTERVAL_MAX_SEC,
     CONF_SCAN_INTERVAL_MIN_SEC,
     CONF_SOURCE_ALIAS,
-    CONF_SOURCE_COUNT_MAX,
 )
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ class TesmartOptionsData:
             else CONF_SCAN_INTERVAL_DEFAULT_SEC
         )
         self.source_count = (
-            source_count if source_count is not None else CONF_SOURCE_COUNT_MAX
+            source_count if source_count is not None else MAX_INPUT_COUNT
         )
         self.source_alias_map = self._normalize_source_alias_map(source_alias_map)
 
@@ -206,4 +206,4 @@ class TesmartOptionsFlow(config_entries.OptionsFlowWithReload):
         )
         if coordinator is not None:
             source_count = getattr(coordinator.client, "input_count", 0)
-        return source_count if source_count > 0 else CONF_SOURCE_COUNT_MAX
+        return source_count if source_count > 0 else MAX_INPUT_COUNT

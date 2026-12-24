@@ -10,9 +10,9 @@ from typing import (
 )
 
 from homeassistant.components.media_player.const import MediaPlayerState
-from teeheesmart import MediaSwitch, get_media_switch
+from teeheesmart import MAX_INPUT_COUNT, MediaSwitch, get_media_switch
 
-from .const import CONF_SOURCE_COUNT_MAX, LOGGER
+from .const import LOGGER
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -172,7 +172,7 @@ class TesmartApiClient:
         if (
             isinstance(input_count, int)
             and not isinstance(input_count, bool)
-            and 1 <= input_count <= CONF_SOURCE_COUNT_MAX
+            and 1 <= input_count <= MAX_INPUT_COUNT
         ):
             return input_count
         LOGGER.warning(

@@ -4,9 +4,9 @@ import re
 from xml.etree import ElementTree as ET
 
 import pytest
+from teeheesmart import MAX_INPUT_COUNT
 
 from custom_components.tesmart.artwork import render_tile
-from custom_components.tesmart.const import CONF_SOURCE_COUNT_MAX
 
 SVG = "{http://www.w3.org/2000/svg}"
 MIN_TEXT_CONTRAST = 4.5  # WCAG AA
@@ -114,13 +114,13 @@ def test_whitespace_is_collapsed() -> None:
 
 def test_each_input_has_its_own_color() -> None:
     """No two inputs share a color, and the alias doesn't change it."""
-    inputs = range(1, CONF_SOURCE_COUNT_MAX + 1)
+    inputs = range(1, MAX_INPUT_COUNT + 1)
 
     assert len({_colors(render_tile(number)) for number in inputs}) == len(inputs)
     assert _colors(render_tile(5)) == _colors(render_tile(5, "Mac"))
 
 
-@pytest.mark.parametrize("number", range(1, CONF_SOURCE_COUNT_MAX + 1))
+@pytest.mark.parametrize("number", range(1, MAX_INPUT_COUNT + 1))
 def test_white_text_is_readable_on_every_color(number: int) -> None:
     """Both ends of the gradient contrast enough with white text."""
     for color in _colors(render_tile(number)):
