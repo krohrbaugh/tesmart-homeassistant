@@ -4,4 +4,4 @@ homeassistant==2026.12.2
 playwright==1.66.1
 pre-commit>=4.7.0
 pytest-homeassistant==2026.12.2
-teeheesmart==0.9.5
+teeheesmart==1.0.0b1

@@ -30,6 +30,7 @@ from pytest_homeassistant.common import (
     async_mock_load_restore_state_from_storage,
     mock_restore_cache,
 )
+from teeheesmart import Buzzer, LedTimeout
 
 from custom_components.tesmart.const import CONF_SCAN_INTERVAL_DEFAULT_SEC
 
@@ -82,24 +83,29 @@ async def test_buzzer_sends_and_reports(
         SWITCH_DOMAIN, service, {ATTR_ENTITY_ID: BUZZER}, blocking=True
     )
 
-    is_muted = expected_state == STATE_OFF
-    assert ("set_buzzer_muting", is_muted) in fake_switch.calls
+    buzzer = Buzzer.UNMUTED if expected_state == STATE_ON else Buzzer.MUTED
+    assert ("set_buzzer", buzzer) in fake_switch.calls
     buzzer_state = hass.states.get(BUZZER)
     assert buzzer_state is not None
     assert buzzer_state.state == expected_state
 
 
 @pytest.mark.parametrize(
-    ("option", "seconds"), [("never", 0), ("10s", 10), ("30s", 30)]
+    ("option", "led_timeout"),
+    [
+        ("never", LedTimeout.NEVER),
+        ("10s", LedTimeout.SECONDS_10),
+        ("30s", LedTimeout.SECONDS_30),
+    ],
 )
 async def test_select_sends_and_reports(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_switch: FakeMediaSwitch,
     option: str,
-    seconds: int,
+    led_timeout: LedTimeout,
 ) -> None:
-    """The LED timeout select sends seconds and reports the chosen option."""
+    """The LED timeout select sends the timeout and reports the chosen option."""
     await _setup(hass, config_entry)
 
     await hass.services.async_call(
@@ -109,7 +115,7 @@ async def test_select_sends_and_reports(
         blocking=True,
     )
 
-    assert ("set_led_timeout_seconds", seconds) in fake_switch.calls
+    assert ("set_led_timeout", led_timeout) in fake_switch.calls
     led_timeout_state = hass.states.get(LED_TIMEOUT)
     assert led_timeout_state is not None
     assert led_timeout_state.state == option

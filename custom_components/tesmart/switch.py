@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, override
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.exceptions import HomeAssistantError
+from teeheesmart import Buzzer
 
 from .api import TesmartApiClientError
 from .entity import TesmartSettingEntity
@@ -98,9 +99,8 @@ class TesmartSwitchEntity(TesmartSettingEntity, SwitchEntity):
     def _set(self, *, is_on: bool) -> None:
         try:
             match self.entity_description.key:
-                # Switch defined as `Buzzer enabled`, so turning it on UNmutes buzzer
                 case "buzzer_enabled":
-                    self._client.set_buzzer_muting(is_muted=(not is_on))
+                    self._client.set_buzzer(Buzzer.UNMUTED if is_on else Buzzer.MUTED)
         except TesmartApiClientError as exception:
             error_message = str(exception)
             raise HomeAssistantError(error_message) from exception

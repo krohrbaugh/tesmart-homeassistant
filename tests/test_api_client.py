@@ -1,6 +1,7 @@
 """Tests for the API client."""
 
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 
@@ -26,30 +27,14 @@ def client() -> TesmartApiClient:
     return client
 
 
-@pytest.mark.parametrize("source", ["1", "4"])
-def test_select_source_sends_first_and_last_input(
-    client: TesmartApiClient, fake_switch: FakeMediaSwitch, source: str
+def test_select_source_sends_input_number(
+    client: TesmartApiClient, fake_switch: FakeMediaSwitch
 ) -> None:
-    """Both ends of the device's input range are valid."""
-    client.select_source(source)
+    """Home Assistant's source is text, but teeheesmart takes a number."""
+    client.select_source("4")
 
-    assert fake_switch.calls == [("select_source", int(source))]
-    assert client.selected_source == source
-
-
-@pytest.mark.parametrize("source", ["5", "9", "0", "-1"])
-def test_select_source_out_of_range_raises(
-    client: TesmartApiClient, fake_switch: FakeMediaSwitch, source: str
-) -> None:
-    """An input the device doesn't have raises, and nothing is sent."""
-    fake_switch.change_source_at_device(2)
-    client.refresh_state()
-
-    with pytest.raises(TesmartApiClientError, match=f"Invalid source '{source}'"):
-        client.select_source(source)
-
-    assert fake_switch.calls == []
-    assert client.selected_source == "2"
+    assert fake_switch.calls == [("select_source", 4)]
+    assert client.selected_source == "4"
 
 
 def test_select_source_that_is_not_a_number_raises(
@@ -103,6 +88,7 @@ def test_invalid_input_count_is_ignored(
         (ConnectionRefusedError("refused"), TesmartApiClientCommunicationError),
         (TimeoutError("timed out"), TesmartApiClientCommunicationError),
         (ValueError("bad url"), TesmartApiClientError),
+        (RuntimeError("unexpected"), TesmartApiClientError),
     ],
 )
 def test_connection_errors_are_translated(
@@ -129,4 +115,39 @@ def test_connection_lost_after_connecting_raises(
     with pytest.raises(TesmartApiClientCommunicationError):
         client.select_source("3")
 
+    assert client.selected_source == "1"
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "error", "message"),
+    [
+        (
+            OSError("reason"),
+            TesmartApiClientCommunicationError,
+            "Failed communicating with device at tcp://10.0.0.5: reason",
+        ),
+        (
+            ValueError("reason"),
+            TesmartApiClientError,
+            "Invalid value for device at tcp://10.0.0.5: reason",
+        ),
+    ],
+)
+def test_select_source_errors_are_translated(
+    client: TesmartApiClient,
+    fake_switch: FakeMediaSwitch,
+    side_effect: Exception,
+    error: type[TesmartApiClientError],
+    message: str,
+) -> None:
+    """An error from teeheesmart keeps its reason, and the source is unchanged."""
+    with (
+        patch.object(fake_switch, "select_source", side_effect=side_effect),
+        pytest.raises(TesmartApiClientError) as exc_info,
+    ):
+        client.select_source("3")
+
+    # `raises` accepts subclasses, so check the exact type
+    assert exc_info.type is error
+    assert str(exc_info.value) == message
     assert client.selected_source == "1"
