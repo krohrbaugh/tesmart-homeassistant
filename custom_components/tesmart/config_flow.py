@@ -15,7 +15,6 @@ from homeassistant.helpers import selector
 from .api import (
     TesmartApiClient,
     TesmartApiClientCommunicationError,
-    TesmartApiClientError,
     TesmartApiState,
     TesmartApiStateKeys,
 )
@@ -23,6 +22,8 @@ from .const import CONF_INPUT_COUNT, DOMAIN, LOGGER, NAME
 from .options_flow import TesmartOptionsFlow
 
 if TYPE_CHECKING:
+    import asyncio
+    from collections.abc import Mapping
     from numbers import Number
 
 
@@ -73,6 +74,16 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
     MINOR_VERSION = 2
 
+    # The last submitted form, kept for the steps that follow it
+    _user_input: dict[str, Any] | None = None
+    _config_data: TesmartConfigData
+
+    _connect_task: asyncio.Task[TesmartApiState] | None = None
+    # Why the last connection failed, until the form is submitted again
+    _connect_error: str | None = None
+    # Set until the form has been shown again after a failed connection
+    _returning_to_form = False
+
     @staticmethod
     @callback
     @override
@@ -88,76 +99,107 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """Handle a flow initialized by the user."""
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            config_data, errors = await self._async_validate_input(user_input)
-            if not errors:
-                return self.async_create_entry(
-                    title=NAME,
-                    data=config_data.to_mapping(),
-                )
-
-        return self.async_show_form(
-            step_id="user",
-            data_schema=self.add_suggested_values_to_schema(
-                CONFIG_SCHEMA, user_input or {}
-            ),
-            errors=errors,
-        )
+        if user_input is not None and not self._returning_to_form:
+            return await self._async_submit(user_input)
+        return self._show_connection_form("user", {})
 
     async def async_step_reconfigure(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """Change the address of a configured device."""
-        entry = self._get_reconfigure_entry()
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            config_data, errors = await self._async_validate_input(user_input)
-            if not errors:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates=config_data.to_mapping()
-                )
-
-        return self.async_show_form(
-            step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(
-                CONFIG_SCHEMA, user_input or entry.data
-            ),
-            errors=errors,
+        if user_input is not None and not self._returning_to_form:
+            return await self._async_submit(user_input)
+        return self._show_connection_form(
+            "reconfigure", self._get_reconfigure_entry().data
         )
 
-    async def _async_validate_input(
-        self, user_input: dict[str, Any]
-    ) -> tuple[TesmartConfigData, dict[str, str]]:
+    def _show_connection_form(
+        self, step_id: str, saved: Mapping[str, Any]
+    ) -> config_entries.ConfigFlowResult:
         """
-        Parse the form input and check that the device can be reached.
+        Show the form, filled in with `saved` or what was last submitted.
+
+        After a failed connection, it also shows the error.
+        """
+        self._returning_to_form = False
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                CONFIG_SCHEMA, self._user_input or saved
+            ),
+            errors={"base": self._connect_error} if self._connect_error else {},
+        )
+
+    async def _async_submit(
+        self, user_input: dict[str, Any]
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Start connecting to the submitted address.
 
         Aborts the flow if another entry already uses the address. When
         reconfiguring, the entry being changed is not counted.
         """
-        errors: dict[str, str] = {}
-        config_data = TesmartConfigData(
+        self._user_input = user_input
+        self._connect_error = None
+        self._config_data = TesmartConfigData(
             ip_address=user_input[CONF_IP_ADDRESS],
             port=user_input.get(CONF_PORT),
         )
-
         # Matches entries created before unique IDs existed as well.
-        self._async_abort_entries_match({CONF_IP_ADDRESS: config_data.ip_address})
+        self._async_abort_entries_match({CONF_IP_ADDRESS: self._config_data.ip_address})
+        return await self.async_step_connect()
+
+    async def async_step_connect(
+        self, _user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Show progress while connecting and detecting the inputs."""
+        if self._connect_task is None:
+            self._connect_task = self.hass.async_create_task(
+                self._test_connection(self._config_data)
+            )
+        if not self._connect_task.done():
+            return self.async_show_progress(
+                step_id="connect",
+                progress_action="connect",
+                progress_task=self._connect_task,
+            )
 
         try:
-            connection_state = await self._test_connection(config_data)
-            config_data.input_count = connection_state[TesmartApiStateKeys.INPUT_COUNT]
+            connection_state = await self._connect_task
         except TesmartApiClientCommunicationError as exception:
             LOGGER.error(exception)
-            errors["base"] = "connection"
-        except TesmartApiClientError as exception:
+            self._connect_error = "connection"
+        except Exception as exception:  # noqa: BLE001
+            # Anything not handled here would leave the progress step waiting forever
             LOGGER.exception(exception)
-            errors["base"] = "unknown"
+            self._connect_error = "unknown"
+        else:
+            self._config_data.input_count = connection_state[
+                TesmartApiStateKeys.INPUT_COUNT
+            ]
+            return self.async_show_progress_done(next_step_id="finish")
+        finally:
+            self._connect_task = None
 
-        return config_data, errors
+        # If this happens before progress was shown, Home Assistant passes the
+        # submitted input to the form's step again, which would connect again
+        self._returning_to_form = True
+        reconfiguring = self.source == config_entries.SOURCE_RECONFIGURE
+        return self.async_show_progress_done(
+            next_step_id="reconfigure" if reconfiguring else "user"
+        )
+
+    async def async_step_finish(
+        self, _user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Save the connection details."""
+        data = self._config_data.to_mapping()
+        if self.source == config_entries.SOURCE_RECONFIGURE:
+            return self.async_update_reload_and_abort(
+                self._get_reconfigure_entry(), data_updates=data
+            )
+        return self.async_create_entry(title=NAME, data=data)
 
     async def _test_connection(self, config_data: TesmartConfigData) -> TesmartApiState:
         """
