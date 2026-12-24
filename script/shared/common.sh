@@ -10,7 +10,7 @@ if [ -z ${PROJECT_DIR+x} ]; then
 fi
 
 if [ -z ${SCRIPT_ROOT+x} ]; then
-  SCRIPT_ROOT="$PROJECT_DIR/scripts"
+  SCRIPT_ROOT="$PROJECT_DIR/script"
 fi
 
 if [ -z ${SHARED_ROOT+x} ]; then

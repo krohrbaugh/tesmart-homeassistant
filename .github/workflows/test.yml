@@ -29,7 +29,7 @@ jobs:
             requirements_dev.txt
 
       - name: Install requirements
-        run: scripts/setup
+        run: script/setup
 
       - name: "Run"
         run: python3 -m pytest

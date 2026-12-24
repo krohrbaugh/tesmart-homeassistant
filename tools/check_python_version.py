@@ -8,7 +8,7 @@ follow it, and exits with an error listing the ones that don't:
 
     python3 tools/check_python_version.py
 
-`scripts/check --all` and the Check workflow run it.
+`script/check --all` and the Check workflow run it.
 """
 
 import json

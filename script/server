@@ -10,13 +10,13 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-# shellcheck source=scripts/shared/common.sh
-source "$PROJECT_DIR/scripts/shared/common.sh"
-# shellcheck source=scripts/shared/devcontainer.sh
+# shellcheck source=script/shared/common.sh
+source "$PROJECT_DIR/script/shared/common.sh"
+# shellcheck source=script/shared/devcontainer.sh
 source "$SHARED_ROOT/devcontainer.sh"
 
 # Start devcontainer (will no-op if already running)
 devcontainer up
 
 # Start Home Assistant, and stop it if this script is stopped
-devcontainer_exec_until_exit "hass --config" scripts/container/server
+devcontainer_exec_until_exit "hass --config" script/container/server

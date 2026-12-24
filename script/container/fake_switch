@@ -3,7 +3,7 @@
 # Run teeheesmart's simulated switch, for testing without a real one
 #
 # Listens on 127.0.0.1:5000 by default, which the development instance started
-# by scripts/container/server can reach. Options: --port, --inputs, --verbose
+# by script/container/server can reach. Options: --port, --inputs, --verbose
 #
 set -e
 set -o pipefail

@@ -7,7 +7,7 @@ device page, the source selection dialog and the reconfigure form. Nothing
 outside a temporary directory is touched, so it is safe to run next to a
 development instance.
 
-Run it in the devcontainer through `scripts/screenshots`.
+Run it in the devcontainer through `script/screenshots`.
 """
 
 import argparse

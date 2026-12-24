@@ -146,7 +146,7 @@ To use the following scripts, ensure you have these prerequisites installed:
 
 - [Python 3.14.2+][python-install] (the minimum that the pinned Home Assistant
   version requires; `.tool-versions` sets it for asdf and CI, and
-  `scripts/check --all` checks that every setting agrees)
+  `script/check --all` checks that every setting agrees)
 - [docker][docker-install]
 - [devcontainer CLI][devcontainer-install]
 - [shellcheck][shellcheck-install]
@@ -157,41 +157,41 @@ be run from the container.
 
 ```sh
 # Bootstrap Python virtual environment (.venv) and devcontainer using CLI
-scripts/bootstrap
+script/bootstrap
 
 # Activate virtual environment
 .venv/bin/activate
 
 # Install Python dependencies
-scripts/setup
+script/setup
 
 # Run unit tests
-scripts/test
+script/test
 
 # Lint, format and type check
-scripts/check
+script/check
 
 # Also check Python version settings and lint scripts (CI always runs both)
-scripts/check --all
+script/check --all
 
 # Recapture the screenshots in assets/images (runs in container)
-scripts/screenshots
+script/screenshots
 
 # Shell in container
-scripts/console
+script/console
 
 # Run Home Assistant instance in container => https://localhost:8123
-scripts/server
+script/server
 
 # Run teeheesmart's simulated switch in container, for testing without a real one;
 # add it to Home Assistant with IP address 127.0.0.1 and port 5000
-scripts/fake_switch
+script/fake_switch
 
 # Rebuild devcontainer (required after editing .devcontainer.json)
-scripts/rebuild
+script/rebuild
 
 # Destroy Python virtual environment and devcontainer
-scripts/nuke
+script/nuke
 ```
 
 ### Container operations
@@ -206,16 +206,16 @@ With the `devcontainer` CLI tool installed ([documentation][devcontainer-docs]):
 
 ```sh
 # Start an interactive shell within the container
-scripts/console
+script/console
 
 # Start the development instance of Home Assistant @ http://localhost:8123
-scripts/server
+script/server
 
 # Rebuild devcontainer (required after editing .devcontainer.json)
-scripts/rebuild
+script/rebuild
 
 # Stop the container
-scripts/stop
+script/stop
 ```
 
 #### VS Code
