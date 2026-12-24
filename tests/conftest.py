@@ -51,12 +51,6 @@ class FakeMediaSwitch(MediaSwitch):
     @override
     def select_source(self, source: int) -> None:
         """Select an input."""
-        if not 1 <= source <= self.input_count:
-            msg = (
-                f"source must be between 1 and {self.input_count}, inclusive. "
-                f"Received: {source}"
-            )
-            raise ValueError(msg)
         self._io()
         self.calls.append(("select_source", source))
         self._selected_source = source
