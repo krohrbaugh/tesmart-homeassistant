@@ -183,8 +183,8 @@ scripts/console
 # Run Home Assistant instance in container => https://localhost:8123
 scripts/server
 
-# Run a fake switch in container, for testing without a real one; add it to
-# Home Assistant with IP address 127.0.0.1 and port 5000
+# Run teeheesmart's simulated switch in container, for testing without a real one;
+# add it to Home Assistant with IP address 127.0.0.1 and port 5000
 scripts/fake_switch
 
 # Rebuild devcontainer (required after editing .devcontainer.json)
