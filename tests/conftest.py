@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from homeassistant.const import CONF_IP_ADDRESS, CONF_NAME, CONF_PORT
 from pytest_homeassistant.common import MockConfigEntry
-from teeheesmart.media_switch import MediaSwitch
+from teeheesmart import MediaSwitch
 
 from custom_components.tesmart.const import DOMAIN, NAME
 
@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
     from homeassistant.core import HomeAssistant
+    from teeheesmart import Buzzer, LedTimeout
 
 
 class FakeMediaSwitch(MediaSwitch):
@@ -48,23 +49,23 @@ class FakeMediaSwitch(MediaSwitch):
         self._selected_source = source
 
     @override
-    def select_source(self, input: int) -> None:
+    def select_source(self, source: int) -> None:
         """Select an input."""
         self._io()
-        self.calls.append(("select_source", input))
-        self._selected_source = input
+        self.calls.append(("select_source", source))
+        self._selected_source = source
 
     @override
-    def set_buzzer_muting(self, mute_buzzer: bool) -> None:
+    def set_buzzer(self, buzzer: Buzzer) -> None:
         """Mute or unmute the buzzer."""
         self._io()
-        self.calls.append(("set_buzzer_muting", mute_buzzer))
+        self.calls.append(("set_buzzer", buzzer))
 
     @override
-    def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
+    def set_led_timeout(self, led_timeout: LedTimeout) -> None:
         """Set the LED timeout."""
         self._io()
-        self.calls.append(("set_led_timeout_seconds", led_timeout_seconds))
+        self.calls.append(("set_led_timeout", led_timeout))
 
     @override
     def update(self) -> None:
@@ -79,9 +80,7 @@ class FakeMediaSwitch(MediaSwitch):
 @pytest.fixture
 def fake_switch() -> FakeMediaSwitch:
     """Return a fake four-input switch."""
-    # teeheesmart 0.9.5 still declares `set_auto_input_detection()`, which the
-    # integration doesn't use. The ignore can go once teeheesmart is v1.0.
-    return FakeMediaSwitch()  # pyrefly: ignore[bad-instantiation]
+    return FakeMediaSwitch()
 
 
 @pytest.fixture

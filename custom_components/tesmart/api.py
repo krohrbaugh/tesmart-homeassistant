@@ -17,6 +17,8 @@ from .const import CONF_SOURCE_COUNT_MAX, LOGGER
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from teeheesmart import Buzzer, LedTimeout
+
 
 _T = TypeVar("_T")
 
@@ -100,7 +102,8 @@ class TesmartApiClient:
             LOGGER.warning(msg)
             raise TesmartApiClientError(msg) from exception
 
-        # `teeheesmart` would switch to the nearest valid input instead
+        # `teeheesmart` raises a `ValueError` for these, which `_device_io` would
+        # report as an unknown error
         if not 1 <= source_number <= self.input_count:
             msg = f"Invalid source '{source}'."
             LOGGER.warning(msg)
@@ -109,13 +112,13 @@ class TesmartApiClient:
         self._device_io(self._device.select_source, source_number)
         self._attr_selected_source = str(self._device.selected_source)
 
-    def set_buzzer_muting(self, *, is_muted: bool) -> None:
-        """Configure button muting."""
-        self._device_io(self._device.set_buzzer_muting, is_muted)
+    def set_buzzer(self, buzzer: Buzzer) -> None:
+        """Mute or unmute the buzzer."""
+        self._device_io(self._device.set_buzzer, buzzer)
 
-    def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
-        """Configure LED timeout."""
-        self._device_io(self._device.set_led_timeout_seconds, led_timeout_seconds)
+    def set_led_timeout(self, led_timeout: LedTimeout) -> None:
+        """Set how long the LEDs stay on."""
+        self._device_io(self._device.set_led_timeout, led_timeout)
 
     @property
     def state(self) -> TesmartApiState:
@@ -190,9 +193,10 @@ class TesmartApiClient:
         try:
             result = target(*args, **kwargs)
         except OSError as exception:
-            # Timeouts, refused connections, unreachable hosts, and DNS failures
+            # Timeouts, refused connections, unreachable hosts, DNS failures, and
+            # a device that didn't change to the requested input
             error_message = (
-                f"Failed connecting to device at {self._device_url}: {exception}"
+                f"Failed communicating with device at {self._device_url}: {exception}"
             )
             raise TesmartApiClientCommunicationError(error_message) from exception
         except Exception as exception:

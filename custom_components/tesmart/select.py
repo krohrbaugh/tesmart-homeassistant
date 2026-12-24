@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, override
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.exceptions import HomeAssistantError
+from teeheesmart import LedTimeout
 
 from .api import TesmartApiClientError
 from .entity import TesmartSettingEntity
@@ -19,9 +20,9 @@ if TYPE_CHECKING:
 
 
 LED_TIMEOUT_OPTIONS = {
-    "never": 0,
-    "10s": 10,
-    "30s": 30,
+    "never": LedTimeout.NEVER,
+    "10s": LedTimeout.SECONDS_10,
+    "30s": LedTimeout.SECONDS_30,
 }
 
 SELECTORS = (
@@ -87,7 +88,7 @@ class TesmartSelectEntity(TesmartSettingEntity, SelectEntity):
             error_message = f"Unsupported LED timeout option '{option}'."
             raise HomeAssistantError(error_message)
         try:
-            self._client.set_led_timeout_seconds(LED_TIMEOUT_OPTIONS[option])
+            self._client.set_led_timeout(LED_TIMEOUT_OPTIONS[option])
         except TesmartApiClientError as exception:
             error_message = str(exception)
             raise HomeAssistantError(error_message) from exception

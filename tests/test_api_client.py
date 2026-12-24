@@ -1,6 +1,7 @@
 """Tests for the API client."""
 
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 
@@ -129,4 +130,22 @@ def test_connection_lost_after_connecting_raises(
     with pytest.raises(TesmartApiClientCommunicationError):
         client.select_source("3")
 
+    assert client.selected_source == "1"
+
+
+def test_input_change_that_the_device_ignores_raises(
+    client: TesmartApiClient, fake_switch: FakeMediaSwitch
+) -> None:
+    """The error gives teeheesmart's reason, and doesn't blame the connection."""
+    reason = "Switch didn't change to input 3. Input 1 is selected"
+
+    with (
+        patch.object(fake_switch, "select_source", side_effect=OSError(reason)),
+        pytest.raises(TesmartApiClientCommunicationError) as exc_info,
+    ):
+        client.select_source("3")
+
+    assert str(exc_info.value) == (
+        f"Failed communicating with device at tcp://10.0.0.5: {reason}"
+    )
     assert client.selected_source == "1"
