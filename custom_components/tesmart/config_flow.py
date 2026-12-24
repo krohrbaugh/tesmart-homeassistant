@@ -68,6 +68,7 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for TESmart integration."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     @staticmethod
     @callback

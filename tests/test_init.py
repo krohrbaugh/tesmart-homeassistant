@@ -112,7 +112,7 @@ def _register_settings_switches(
     return auto_detect, buzzer
 
 
-async def test_setup_removes_auto_input_detection_entity(
+async def test_migration_removes_auto_input_detection_entity(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
     """Updating removes the old entity, and leaves the buzzer entity alone."""
@@ -121,13 +121,14 @@ async def test_setup_removes_auto_input_detection_entity(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
+    assert (config_entry.version, config_entry.minor_version) == (1, 2)
     assert er.async_get(hass).async_get(auto_detect) is None
     assert hass.states.get(auto_detect) is None
     assert er.async_get(hass).async_get(buzzer) is not None
     assert hass.states.get(buzzer) is not None
 
 
-async def test_setup_removes_auto_input_detection_entity_when_offline(
+async def test_migration_removes_auto_input_detection_entity_when_offline(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     mock_get_media_switch: MagicMock,
