@@ -90,6 +90,13 @@ Once you've confirmed that your switch is working correctly, consider adding
 source selection to some of your automations, such as part of a universal remote
 control activity.
 
+### Input changes in the activity log
+
+Each input change is added to Home Assistant's activity log, such as "Source →
+Gaming PC", along with the user or automation that caused it. A change with no
+cause was made outside Home Assistant, such as on the switch itself. It's logged
+at the next poll, so its time is approximate.
+
 ### Buzzer and LED timeout settings
 
 TESmart devices using the hex protocol can't report their buzzer or LED timeout

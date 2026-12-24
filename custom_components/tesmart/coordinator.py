@@ -1,5 +1,6 @@
 """DataUpdateCoordinator for TESmart integration."""
 
+import asyncio
 from datetime import timedelta
 from typing import TYPE_CHECKING, override
 
@@ -36,6 +37,9 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     ) -> None:
         """Initialize."""
         self.client = client
+        # Held while polling or changing input, so that a poll that started
+        # before a change can't bring back the old input
+        self.source_lock = asyncio.Lock()
         super().__init__(
             hass=hass,
             logger=LOGGER,
@@ -52,7 +56,8 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     async def _async_update_data(self) -> TesmartApiState:
         """Update device state."""
         try:
-            return await self.hass.async_add_executor_job(self._get_data)
+            async with self.source_lock:
+                return await self.hass.async_add_executor_job(self._get_data)
         except TesmartApiClientError as exception:
             raise UpdateFailed(exception) from exception
 
