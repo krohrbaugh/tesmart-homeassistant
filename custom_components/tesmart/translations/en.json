@@ -19,7 +19,7 @@
                         },
                         "data_description": {
                             "port": "TCP port used to connect to device.",
-                            "timeout": "How long to wait for the device to respond (default: {default_timeout} seconds). A longer timeout makes detecting inputs slower."
+                            "timeout": "How long to wait for the device to respond (default: {default_timeout} seconds)."
                         }
                     }
                 }
@@ -42,7 +42,7 @@
                         },
                         "data_description": {
                             "port": "TCP port used to connect to device.",
-                            "timeout": "How long to wait for the device to respond (default: {default_timeout} seconds). A longer timeout makes detecting inputs slower."
+                            "timeout": "How long to wait for the device to respond (default: {default_timeout} seconds)."
                         }
                     }
                 }
