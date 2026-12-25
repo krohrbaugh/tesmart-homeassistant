@@ -1,5 +1,8 @@
 """Tests for the TESmart config flow."""
 
+import asyncio
+import gc
+import logging
 import threading
 from itertools import chain, repeat
 from typing import TYPE_CHECKING, Any
@@ -7,11 +10,22 @@ from unittest.mock import DEFAULT, call, patch
 
 import pytest
 from homeassistant import config_entries
-from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT, CONF_TIMEOUT
+from homeassistant.components.media_player.const import (
+    ATTR_INPUT_SOURCE,
+    SERVICE_SELECT_SOURCE,
+)
+from homeassistant.components.media_player.const import DOMAIN as MEDIA_PLAYER_DOMAIN
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    CONF_IP_ADDRESS,
+    CONF_PORT,
+    CONF_TIMEOUT,
+    EVENT_LOGBOOK_ENTRY,
+)
 from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_capture_events
 
 from custom_components.tesmart.const import (
     CONF_ADVANCED,
@@ -795,3 +809,74 @@ async def test_reconfigure_flow_new_host_same_port(
     }
     url = "tcp://10.0.0.9" if port is None else f"tcp://10.0.0.9:{port}"
     mock_get_media_switch.assert_any_call(url, input_count=None, timeout_sec=None)
+
+
+@pytest.mark.parametrize(
+    ("close_form", "detection_fails"),
+    [(False, False), (True, False), (True, True)],
+    ids=["form_open", "form_closed", "form_closed_and_detection_fails"],
+)
+async def test_polls_and_input_changes_wait_for_detection(  # noqa: PLR0913
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+    mock_get_media_switch: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+    *,
+    close_form: bool,
+    detection_fails: bool,
+) -> None:
+    """Inputs that detection selects aren't shown, and it can't undo a change."""
+    await _setup(hass, config_entry)
+    log_entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
+    detecting, finish = threading.Event(), threading.Event()
+
+    def detect(*_args: object, input_count: int | None, **_kwargs: object) -> Any:
+        if input_count is None:
+            original = fake_switch.selected_source
+            fake_switch.change_source_at_device(DETECTED)
+            detecting.set()
+            finish.wait(timeout=5)
+            fake_switch.change_source_at_device(original)
+            if detection_fails:
+                raise ConnectionRefusedError
+        return DEFAULT
+
+    mock_get_media_switch.side_effect = detect
+    result: Any = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_IP_ADDRESS: "10.0.0.5", CONF_ADVANCED: {CONF_PORT: 5000}},
+    )
+    assert await hass.async_add_executor_job(detecting.wait, 5)
+    if close_form:
+        hass.config_entries.flow.async_abort(result["flow_id"])
+
+    poll = hass.async_create_task(config_entry.runtime_data.async_refresh())
+    change = hass.async_create_task(
+        hass.services.async_call(
+            MEDIA_PLAYER_DOMAIN,
+            SERVICE_SELECT_SOURCE,
+            {ATTR_ENTITY_ID: "media_player.tesmart", ATTR_INPUT_SOURCE: "3"},
+            blocking=True,
+        )
+    )
+    await asyncio.sleep(0.05)
+    waiting = not poll.done() and not change.done()
+    finish.set()
+    assert waiting
+
+    await asyncio.gather(poll, change)
+    await hass.async_block_till_done()
+    if not close_form:
+        result = await hass.config_entries.flow.async_configure(result["flow_id"])
+        await hass.async_block_till_done()
+        assert result["reason"] == "reconfigure_successful"
+
+    assert fake_switch.selected_source == 3  # noqa: PLR2004
+    state = hass.states.get("media_player.tesmart")
+    assert state is not None
+    assert state.attributes[ATTR_INPUT_SOURCE] == "3"
+    assert [entry.data["message"] for entry in log_entries] == ["Source → 3"]
+    gc.collect()  # An unhandled error is only logged once its future is freed
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
