@@ -1,7 +1,9 @@
 """Tests for the media player."""
 
 import asyncio
+import logging
 import threading
+from contextlib import contextmanager
 from datetime import timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
@@ -36,6 +38,8 @@ from custom_components.tesmart.const import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from homeassistant.core import HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry, MockUser
     from pytest_homeassistant.typing import ClientSessionGenerator
@@ -73,6 +77,34 @@ async def _select_source(
         context=context,
     )
     await hass.async_block_till_done()
+
+
+@contextmanager
+def _slow_selection(
+    fake_switch: FakeMediaSwitch,
+) -> Generator[tuple[threading.Event, threading.Event]]:
+    """
+    Make the switch wait before changing input.
+
+    Yields an event that is set once a change has started, and one to set to let
+    it finish.
+    """
+    selecting, reply = threading.Event(), threading.Event()
+    select_source = fake_switch.select_source
+
+    def slow_select(source: int) -> None:
+        selecting.set()
+        reply.wait(timeout=5)
+        select_source(source)
+
+    with patch.object(fake_switch, "select_source", slow_select):
+        yield selecting, reply
+
+
+async def _cancel(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
 
 
 def _attribute(hass: HomeAssistant, name: str) -> Any:
@@ -288,14 +320,7 @@ async def test_logs_overlapping_changes_with_their_own_causes(
     entries = async_capture_events(hass, EVENT_LOGBOOK_ENTRY)
     first, second = Context(), Context()
 
-    selecting, reply = threading.Event(), threading.Event()
-
-    def slow_select(source: int) -> None:
-        selecting.set()
-        reply.wait(timeout=5)
-        fake_switch.change_source_at_device(source)
-
-    with patch.object(fake_switch, "select_source", slow_select):
+    with _slow_selection(fake_switch) as (selecting, reply):
         # Not tasks of `hass`, which `_select_source` waits for
         selection = asyncio.create_task(_select_source(hass, "2", first))
         await asyncio.to_thread(selecting.wait, 5)
@@ -418,3 +443,88 @@ async def test_overlapping_poll_does_not_bring_back_the_old_input(
 
     assert _attribute(hass, ATTR_INPUT_SOURCE) == "3"
     assert [entry.data["message"] for entry in entries] == ["Source → 3"]
+
+
+async def test_change_after_a_cancelled_one_waits_for_it(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Restarting a script during a change doesn't run two changes at once."""
+    await _setup(hass, config_entry)
+
+    with _slow_selection(fake_switch) as (selecting, reply):
+        cancelled = asyncio.create_task(_select_source(hass, "2"))
+        await asyncio.to_thread(selecting.wait, 5)
+        await _cancel(cancelled)
+        selecting.clear()
+        selection = asyncio.create_task(_select_source(hass, "3"))
+        # Time for the selection to reach the switch, if nothing holds it back
+        await asyncio.sleep(0.1)
+        overlapped = selecting.is_set()
+        reply.set()
+        await selection
+
+    assert not overlapped
+    assert fake_switch.calls == [("select_source", 2), ("select_source", 3)]
+    assert _attribute(hass, ATTR_INPUT_SOURCE) == "3"
+
+
+async def test_change_cancelled_after_it_started_is_shown(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Stopping a script during a change shows the new input without a poll."""
+    await _setup(hass, config_entry)
+
+    with _slow_selection(fake_switch) as (selecting, reply):
+        selection = asyncio.create_task(_select_source(hass, "3"))
+        await asyncio.to_thread(selecting.wait, 5)
+        await _cancel(selection)
+        reply.set()
+        await hass.async_block_till_done()
+
+    assert _attribute(hass, ATTR_INPUT_SOURCE) == "3"
+
+
+async def test_change_cancelled_before_it_started_is_dropped(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_switch: FakeMediaSwitch
+) -> None:
+    """Stopping a script that is waiting for another change sends nothing."""
+    await _setup(hass, config_entry)
+
+    with _slow_selection(fake_switch) as (selecting, reply):
+        selection = asyncio.create_task(_select_source(hass, "2"))
+        await asyncio.to_thread(selecting.wait, 5)
+        waiting = asyncio.create_task(_select_source(hass, "3"))
+        # Time for the other action to start waiting
+        await asyncio.sleep(0.1)
+        await _cancel(waiting)
+        reply.set()
+        await selection
+        await hass.async_block_till_done()
+
+    assert fake_switch.calls == [("select_source", 2)]
+
+
+async def test_change_that_fails_after_it_was_cancelled_is_logged(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_switch: FakeMediaSwitch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The failure is one warning, not an unhandled exception."""
+    await _setup(hass, config_entry)
+    caplog.clear()
+
+    with _slow_selection(fake_switch) as (selecting, reply):
+        selection = asyncio.create_task(_select_source(hass, "3"))
+        await asyncio.to_thread(selecting.wait, 5)
+        await _cancel(selection)
+        fake_switch.offline = True
+        reply.set()
+        await hass.async_block_till_done()
+
+    problems = [
+        record for record in caplog.records if record.levelno >= logging.WARNING
+    ]
+    assert len(problems) == 1
+    assert problems[0].levelno == logging.WARNING
+    assert "failed after the action was cancelled" in problems[0].getMessage()
