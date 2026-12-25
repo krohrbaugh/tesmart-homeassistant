@@ -118,7 +118,7 @@
             }
         },
         "error": {
-            "source_alias": "Each source alias must be unique and may not be another input's number."
+            "source_alias": "Each source alias must be unique and may not be another input's number, from 1 to {max_input_count}."
         }
     },
     "selector": {

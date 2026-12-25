@@ -11,6 +11,7 @@ from homeassistant.helpers import selector
 from teeheesmart import MAX_INPUT_COUNT
 
 from .const import (
+    CONF_INPUT_COUNT,
     CONF_SCAN_INTERVAL_DEFAULT_SEC,
     CONF_SCAN_INTERVAL_MAX_SEC,
     CONF_SCAN_INTERVAL_MIN_SEC,
@@ -21,8 +22,9 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from numbers import Number
 
-    from .coordinator import TesmartDataUpdateCoordinator
 
+# Every input number that any switch can have
+INPUT_NUMBERS = range(1, MAX_INPUT_COUNT + 1)
 
 OPTIONS_SCHEMA = probatio.Schema(
     {
@@ -48,10 +50,8 @@ class TesmartOptionsData:
     """Options input data class."""
 
     scan_interval: int
-    source_count: int
     source_alias_map: Mapping[str, str]  # Source ID => Source Alias
 
-    _source_ids: set[str]
     _is_valid: bool
     _errors: dict[str, str]
 
@@ -59,7 +59,6 @@ class TesmartOptionsData:
         self,
         scan_interval: Number | None = None,
         source_alias_map: Mapping[str, str] | None = None,
-        source_count: int | None = None,
     ) -> None:
         """Initialize and validate input values."""
         self.scan_interval = (
@@ -67,12 +66,8 @@ class TesmartOptionsData:
             if scan_interval is not None
             else CONF_SCAN_INTERVAL_DEFAULT_SEC
         )
-        self.source_count = (
-            source_count if source_count is not None else MAX_INPUT_COUNT
-        )
         self.source_alias_map = self._normalize_source_alias_map(source_alias_map)
 
-        self._source_ids = {str(i) for i in range(1, self.source_count + 1)}
         self._validate()
 
     def to_mapping(self) -> dict[str, Any]:
@@ -111,12 +106,10 @@ class TesmartOptionsData:
         if len(unique_aliases) != len(self.source_alias_map):
             return False
 
-        # Check that no alias name is equal to a different source's ID
-        for source_id, alias in self.source_alias_map.items():
-            if alias in self._source_ids and alias != source_id:
-                return False
-
-        return True
+        # Check that no alias is another input's number, even one this switch doesn't
+        # have, since reconfiguring can change the input count. An input's own number
+        # has already been dropped from the map.
+        return unique_aliases.isdisjoint(map(str, INPUT_NUMBERS))
 
     def _normalize_source_alias_map(
         self, source_alias_map: Mapping[str, str] | None
@@ -148,7 +141,6 @@ class TesmartOptionsFlow(config_entries.OptionsFlowWithReload):
             options_data = TesmartOptionsData(
                 scan_interval=user_input.get(CONF_SCAN_INTERVAL),
                 source_alias_map=user_input.get(CONF_SOURCE_ALIAS),
-                source_count=source_count,
             )
             if options_data.is_valid():
                 return self.async_create_entry(data=options_data.to_mapping())
@@ -160,6 +152,7 @@ class TesmartOptionsFlow(config_entries.OptionsFlowWithReload):
                 OPTIONS_SCHEMA, self.config_entry.options, source_count
             ),
             errors=errors,
+            description_placeholders={"max_input_count": str(MAX_INPUT_COUNT)},
         )
 
     def build_schema(
@@ -200,10 +193,8 @@ class TesmartOptionsFlow(config_entries.OptionsFlowWithReload):
         return schema_copy.extend(source_alias_schema)
 
     def _source_count(self) -> int:
-        source_count: int = 0
-        coordinator: TesmartDataUpdateCoordinator | None = (
-            self.config_entry.runtime_data
-        )
-        if coordinator is not None:
-            source_count = getattr(coordinator.client, "input_count", 0)
-        return source_count if source_count > 0 else MAX_INPUT_COUNT
+        # Not from the coordinator, which only exists once the switch was reached
+        saved: int | None = self.config_entry.data.get(CONF_INPUT_COUNT)
+        if saved is None or saved not in INPUT_NUMBERS:
+            return MAX_INPUT_COUNT
+        return saved
