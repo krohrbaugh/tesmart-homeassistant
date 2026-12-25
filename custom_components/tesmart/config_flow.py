@@ -1,6 +1,7 @@
 """Adds config flow for TESmart integration."""
 
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any, override
 
 import probatio
@@ -266,14 +267,21 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         Validate device connection details and return the device state.
 
         Always detects the input count, since a new or changed address may be a
-        different switch.
+        different switch. That selects each input in turn, so when reconfiguring,
+        the entry's own polls and input changes wait until it has finished.
         """
         client = TesmartApiClient(
             ip_address=config_data.ip_address,
             port=config_data.port,
             timeout_sec=config_data.timeout_sec,
         )
-        return await self.hass.async_add_executor_job(self._api_connect, client)
+        connect = partial(self._api_connect, client)
+        if self.source == config_entries.SOURCE_RECONFIGURE:
+            entry = self._get_reconfigure_entry()
+            if entry.state is config_entries.ConfigEntryState.LOADED:
+                # Even if the address changed, since it may be the same switch
+                return await entry.runtime_data.async_run_exclusively(connect)
+        return await self.hass.async_add_executor_job(connect)
 
     def _api_connect(self, client: TesmartApiClient) -> TesmartApiState:
         # Synchronous call; wrap in `hass.async_add_executor_job`

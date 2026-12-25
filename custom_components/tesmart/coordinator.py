@@ -18,6 +18,8 @@ from .api import (
 from .const import CONF_SCAN_INTERVAL_DEFAULT_SEC, DOMAIN, LOGGER
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -37,8 +39,8 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
     ) -> None:
         """Initialize."""
         self.client = client
-        # Held while polling or changing input, so that a poll that started
-        # before a change can't bring back the old input
+        # Held while polling, changing input or detecting inputs, so that a poll
+        # can't bring back the old input or show one that detection selected
         self.source_lock = asyncio.Lock()
         super().__init__(
             hass=hass,
@@ -60,6 +62,25 @@ class TesmartDataUpdateCoordinator(DataUpdateCoordinator[TesmartApiState]):
                 return await self.hass.async_add_executor_job(self._get_data)
         except TesmartApiClientError as exception:
             raise UpdateFailed(exception) from exception
+
+    async def async_run_exclusively[T](self, job: Callable[[], T]) -> T:
+        """
+        Run a blocking job, while polls and input changes wait.
+
+        If this is cancelled after the job has started, they still wait for it.
+        """
+        # Not `async with`, which would release the lock when this is cancelled,
+        # while the job is still running
+        await self.source_lock.acquire()
+        running = self.hass.async_add_executor_job(job)
+
+        def finished(future: asyncio.Future[T]) -> None:
+            self.source_lock.release()
+            # Marks an error as handled, in case the caller was cancelled
+            future.exception()
+
+        running.add_done_callback(finished)
+        return await asyncio.shield(running)
 
     # Synchronous; invoke via `hass.async_add_executor_job`
     def _get_data(self) -> TesmartApiState:
