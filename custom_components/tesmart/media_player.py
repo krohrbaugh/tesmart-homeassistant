@@ -1,5 +1,6 @@
 """Media Player platform entity implementation."""
 
+import asyncio
 import hashlib
 from typing import TYPE_CHECKING, Any, override
 
@@ -24,6 +25,7 @@ from .artwork import ARTWORK_CONTENT_TYPE, render_tile
 from .const import (
     CONF_SOURCE_ALIAS,
     DOMAIN,
+    LOGGER,
 )
 from .entity import TesmartEntity
 
@@ -143,13 +145,41 @@ class TesmartMediaPlayer(TesmartEntity, MediaPlayerEntity):
 
     @override
     async def async_select_source(self, source: str) -> None:
-        """Select input source."""
+        """
+        Select input source.
+
+        If this is cancelled, such as when a script is stopped, a change that has
+        started still finishes. One that is waiting for its turn is dropped.
+        """
         # Another action can replace the entity's context during the waits below
         context = self._context
-        async with self.coordinator.source_lock:
+        # Not `async with`, which would release the lock when this is cancelled,
+        # while the change is still running. `_async_change_source` releases it.
+        await self.coordinator.source_lock.acquire()
+        change = self.hass.async_create_task(self._async_change_source(source, context))
+        try:
+            await asyncio.shield(change)
+        except asyncio.CancelledError:
+            change.add_done_callback(self._log_failed_change)
+            raise
+
+    async def _async_change_source(self, source: str, context: Context | None) -> None:
+        """Change the input and show it, then release the lock."""
+        try:
             await self.hass.async_add_executor_job(self.select_source, source)
             self._log_source_change(self._client.selected_source, context)
             self.coordinator.async_set_updated_data(self._client.state)
+        finally:
+            self.coordinator.source_lock.release()
+
+    @staticmethod
+    @callback
+    def _log_failed_change(change: asyncio.Task[None]) -> None:
+        """Log an error that the cancelled caller can no longer receive."""
+        if not change.cancelled() and (exception := change.exception()) is not None:
+            LOGGER.warning(
+                "Changing input failed after the action was cancelled: %s", exception
+            )
 
     @callback
     @override
