@@ -225,7 +225,7 @@ async def test_setup_skips_detection_with_saved_input_count(
     await hass.async_block_till_done()
 
     mock_get_media_switch.assert_called_once_with(
-        "tcp://10.0.0.5:5000", input_count=DETECTED
+        "tcp://10.0.0.5:5000", input_count=DETECTED, timeout_sec=None
     )
     assert entry.data[CONF_INPUT_COUNT] == DETECTED
 
@@ -243,7 +243,7 @@ async def test_setup_saves_input_count_for_older_entries(
     coordinator = config_entry.runtime_data
 
     mock_get_media_switch.assert_called_once_with(
-        "tcp://10.0.0.5:5000", input_count=None
+        "tcp://10.0.0.5:5000", input_count=None, timeout_sec=None
     )
     assert config_entry.data[CONF_INPUT_COUNT] == DETECTED
     # Saving the count does not reload the entry
@@ -256,7 +256,7 @@ async def test_setup_saves_input_count_for_older_entries(
     await hass.async_block_till_done()
 
     mock_get_media_switch.assert_called_once_with(
-        "tcp://10.0.0.5:5000", input_count=DETECTED
+        "tcp://10.0.0.5:5000", input_count=DETECTED, timeout_sec=None
     )
 
 
@@ -271,6 +271,6 @@ async def test_setup_replaces_invalid_saved_input_count(
 
     assert entry.state is ConfigEntryState.LOADED
     mock_get_media_switch.assert_called_once_with(
-        "tcp://10.0.0.5:5000", input_count=None
+        "tcp://10.0.0.5:5000", input_count=None, timeout_sec=None
     )
     assert entry.data[CONF_INPUT_COUNT] == DETECTED

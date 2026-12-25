@@ -56,7 +56,8 @@ updating or uninstalling the integration.
 Integration" and search for "TESmart"
 1. Click on _TESmart_, and the device configuration form appears.
 1. Fill out the form with the IP address (or hostname) you configured for the
-TESmart switch. The port is optional.
+TESmart switch. The [port and timeout](#port-and-timeout) under "Advanced" are
+optional.
 
     <img src="/assets/images/configure.png" width="300">
 
@@ -128,7 +129,8 @@ than removing and re-adding the device:
 
 1. In "Settings" -> "Devices & Services", click on the _TESmart_ integration.
 1. Open the device entry's ⋮ menu and choose "Reconfigure".
-1. Enter the new IP address (or hostname). The port is optional.
+1. Enter the new IP address (or hostname). To change the
+[port or timeout](#port-and-timeout), open "Advanced".
 
     <img src="/assets/images/reconfigure.png" width="300">
 
@@ -143,6 +145,19 @@ turn, so the connected displays briefly switch inputs. This happens once when
 you add a device and again whenever you reconfigure it, not on restarts or
 reloads. If the input count shown for a device is wrong, reconfigure it with
 the same address to detect the count again.
+
+### Port and timeout
+
+These are under "Advanced" when you add or reconfigure a device. Leave them empty
+to use the defaults.
+
+- **Port:** (default: 5000) The TCP port that the switch listens on.
+- **Timeout:** (default: 0.25 seconds) How long to wait for the switch to accept a
+connection, and for each reply, from 0.2 to 2 seconds. Try a longer timeout, such
+as 0.5 seconds, if your network is slow and the switch can't be added or is often
+unavailable. A longer timeout makes detecting inputs slower: with 2 seconds, it
+takes about 26 seconds for a switch with 4 inputs. It also takes longer to notice
+that a switch is offline.
 
 <!-- ha-marketplace:exclude-start -->
 ## Development workflow

@@ -60,6 +60,7 @@ class TesmartApiClient:
         ip_address: str,
         port: int | None = None,
         input_count: int | None = None,
+        timeout_sec: float | None = None,
     ) -> None:
         """
         Initialize client.
@@ -67,10 +68,14 @@ class TesmartApiClient:
         `input_count` is the number of inputs, if already known. Passing it
         skips detection, which visibly switches the connected displays. A
         value outside the supported range is ignored, and detection runs.
+
+        `timeout_sec` limits each attempt to connect, and each reply. Without it,
+        `teeheesmart` uses its default.
         """
         self._ip_address = ip_address
         self._port = port
         self._known_input_count = self._valid_input_count(input_count)
+        self._timeout_sec = timeout_sec
 
         self.__device: MediaSwitch | None = None
         self._attr_device_url: str | None = None
@@ -161,6 +166,7 @@ class TesmartApiClient:
                 get_media_switch,
                 self._device_url,
                 input_count=self._known_input_count,
+                timeout_sec=self._timeout_sec,
             )
 
         return self.__device
