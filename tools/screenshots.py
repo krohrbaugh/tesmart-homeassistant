@@ -333,7 +333,7 @@ async def _add_device(instance: Instance, switch_port: int) -> tuple[str, str, s
     result = await instance.rest(
         "POST",
         f"/api/config/config_entries/flow/{flow['flow_id']}",
-        json={"ip_address": "127.0.0.1", "port": switch_port},
+        json={"ip_address": "127.0.0.1", "advanced": {"port": switch_port}},
     )
     result = await _wait_for_progress(instance, result)
     if result.get("type") != "create_entry":
@@ -468,10 +468,11 @@ async def _settle(page: Page) -> None:
 
 
 async def _capture_configure(page: Page, url: str, path: Path) -> None:
-    """Config flow form, filled in."""
+    """Config flow form, filled in, with its advanced settings open."""
     await page.goto(f"{url}/config/integrations/dashboard/add?domain=tesmart")
     await page.get_by_role("button", name="OK").click()
     flow = page.locator("dialog-data-entry-flow")
+    await flow.get_by_text("Advanced", exact=True).click()
     await flow.locator("ha-form input").first.fill(SWITCH_IP_SHOWN)
     await _settle(page)
     await flow.locator("dialog[open]").screenshot(path=path)
@@ -487,6 +488,7 @@ async def _capture_reconfigure(page: Page, url: str, entry_id: str, path: Path) 
     flow = page.locator("dialog-data-entry-flow")
     inputs = flow.locator("ha-form input")
     await inputs.nth(0).fill(SWITCH_IP_SHOWN)
+    # The advanced section is already open, since the entry has a port
     await inputs.nth(1).fill(SWITCH_PORT_SHOWN)
     await _settle(page)
     await flow.locator("dialog[open]").screenshot(path=path)

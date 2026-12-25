@@ -7,7 +7,7 @@ https://github.com/krohrbaugh/tesmart-homeassistant
 
 from typing import TYPE_CHECKING
 
-from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT, Platform
+from homeassistant.const import CONF_IP_ADDRESS, CONF_PORT, CONF_TIMEOUT, Platform
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 
@@ -38,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TesmartConfigEntry) -> b
             ip_address=entry.data[CONF_IP_ADDRESS],
             port=entry.data.get(CONF_PORT),
             input_count=entry.data.get(CONF_INPUT_COUNT),
+            timeout_sec=entry.data.get(CONF_TIMEOUT),
         ),
     )
     # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities

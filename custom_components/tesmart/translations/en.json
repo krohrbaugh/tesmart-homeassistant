@@ -5,24 +5,46 @@
                 "title": "Add media switch",
                 "description": "Enter connection details for this media switch.",
                 "data": {
-                    "ip_address": "IP Address / Hostname",
-                    "port": "Port"
+                    "ip_address": "IP Address / Hostname"
                 },
                 "data_description": {
-                    "ip_address": "IP address, or hostname of device.",
-                    "port": "TCP port used to connect to device."
+                    "ip_address": "IP address, or hostname of device."
+                },
+                "sections": {
+                    "advanced": {
+                        "name": "Advanced",
+                        "data": {
+                            "port": "Port",
+                            "timeout": "Timeout"
+                        },
+                        "data_description": {
+                            "port": "TCP port used to connect to device.",
+                            "timeout": "How long to wait for the device to respond (default: {default_timeout} seconds)."
+                        }
+                    }
                 }
             },
             "reconfigure": {
                 "title": "Reconfigure media switch",
                 "description": "Update connection details for this media switch. Aliases, options, and entities are unchanged.",
                 "data": {
-                    "ip_address": "IP Address / Hostname",
-                    "port": "Port"
+                    "ip_address": "IP Address / Hostname"
                 },
                 "data_description": {
-                    "ip_address": "IP address, or hostname of device.",
-                    "port": "TCP port used to connect to device."
+                    "ip_address": "IP address, or hostname of device."
+                },
+                "sections": {
+                    "advanced": {
+                        "name": "Advanced",
+                        "data": {
+                            "port": "Port",
+                            "timeout": "Timeout"
+                        },
+                        "data_description": {
+                            "port": "TCP port used to connect to device.",
+                            "timeout": "How long to wait for the device to respond (default: {default_timeout} seconds)."
+                        }
+                    }
                 }
             }
         },
@@ -30,7 +52,7 @@
             "connect": "Connecting to the switch and detecting its inputs. Connected displays may switch inputs."
         },
         "error": {
-            "connection": "Unable to connect to the device.",
+            "connection": "Unable to connect to the device. Check the address, or try a longer timeout.",
             "unknown": "Unknown error occurred."
         },
         "abort": {
@@ -101,6 +123,11 @@
     },
     "selector": {
         "scan_interval": {
+            "unit_of_measurement": {
+                "secs": "seconds"
+            }
+        },
+        "timeout": {
             "unit_of_measurement": {
                 "secs": "seconds"
             }

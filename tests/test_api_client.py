@@ -57,7 +57,9 @@ def test_connects_with_and_without_port(
     """The port is only part of the device URL when it is set."""
     TesmartApiClient("10.0.0.5", port).refresh_state()
 
-    mock_get_media_switch.assert_called_once_with(url, input_count=None)
+    mock_get_media_switch.assert_called_once_with(
+        url, input_count=None, timeout_sec=None
+    )
 
 
 @pytest.mark.parametrize("input_count", [1, 16])
@@ -68,7 +70,7 @@ def test_known_input_count_skips_detection(
     TesmartApiClient("10.0.0.5", input_count=input_count).refresh_state()
 
     mock_get_media_switch.assert_called_once_with(
-        "tcp://10.0.0.5", input_count=input_count
+        "tcp://10.0.0.5", input_count=input_count, timeout_sec=None
     )
 
 
@@ -79,7 +81,9 @@ def test_invalid_input_count_is_ignored(
     """A count that isn't a whole number from 1 to 16 is detected instead."""
     TesmartApiClient("10.0.0.5", input_count=input_count).refresh_state()
 
-    mock_get_media_switch.assert_called_once_with("tcp://10.0.0.5", input_count=None)
+    mock_get_media_switch.assert_called_once_with(
+        "tcp://10.0.0.5", input_count=None, timeout_sec=None
+    )
 
 
 @pytest.mark.parametrize(
