@@ -485,6 +485,59 @@ async def test_reconfigure_flow_prefills_current_settings(
     }
 
 
+def _advanced_collapsed(result: Any) -> bool:
+    """Return whether a form's advanced section starts collapsed."""
+    return result["data_schema"].schema[CONF_ADVANCED].options["collapsed"]
+
+
+@pytest.mark.parametrize(
+    ("saved", "collapsed"),
+    [
+        ({}, True),
+        ({CONF_PORT: None, CONF_TIMEOUT: None}, True),
+        ({CONF_PORT: 5000, CONF_TIMEOUT: None}, False),
+        ({CONF_PORT: None, CONF_TIMEOUT: 0.5}, False),
+    ],
+    ids=["never_saved", "both_empty", "port", "timeout"],
+)
+async def test_reconfigure_flow_expands_advanced_settings_in_use(
+    hass: HomeAssistant, saved: dict[str, float | None], *, collapsed: bool
+) -> None:
+    """The advanced section starts expanded if the entry has either setting."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=NAME, data={CONF_IP_ADDRESS: "10.0.0.5", **saved}
+    )
+    entry.add_to_hass(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+
+    assert _advanced_collapsed(result) is collapsed
+
+
+@pytest.mark.parametrize(
+    ("advanced", "collapsed"),
+    [({}, True), ({CONF_TIMEOUT: 0.5}, False)],
+    ids=["empty", "timeout"],
+)
+async def test_advanced_settings_stay_expanded_after_an_error(
+    hass: HomeAssistant,
+    mock_get_media_switch: MagicMock,
+    advanced: dict[str, float],
+    *,
+    collapsed: bool,
+) -> None:
+    """After a failed connection, the section follows what was submitted."""
+    mock_get_media_switch.side_effect = ConnectionRefusedError("refused")
+    flow_id = (await _open_form(hass, None))["flow_id"]
+
+    result = await _submit(
+        hass, flow_id, {CONF_IP_ADDRESS: "10.0.0.5", CONF_ADVANCED: advanced}
+    )
+
+    assert result.get("errors") == {"base": "connection"}
+    assert _advanced_collapsed(result) is collapsed
+
+
 async def test_reconfigure_flow_updates_host_and_port(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,

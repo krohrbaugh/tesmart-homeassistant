@@ -58,14 +58,18 @@ ADVANCED_SCHEMA = probatio.Schema(
     }
 )
 
-CONFIG_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(CONF_IP_ADDRESS): selector.TextSelector(
-            selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
-        ),
-        probatio.Optional(CONF_ADVANCED): section(ADVANCED_SCHEMA, {"collapsed": True}),
-    }
-)
+
+def _config_schema(*, advanced_collapsed: bool) -> probatio.Schema:
+    return probatio.Schema(
+        {
+            probatio.Required(CONF_IP_ADDRESS): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+            ),
+            probatio.Optional(CONF_ADVANCED): section(
+                ADVANCED_SCHEMA, {"collapsed": advanced_collapsed}
+            ),
+        }
+    )
 
 
 @dataclass
@@ -163,14 +167,18 @@ class TesmartConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """
         Show the form, filled in with `saved` or what was last submitted.
 
-        After a failed connection, it also shows the error.
+        The advanced section starts expanded if any of its fields are filled in.
+        After a failed connection, the form also shows the error.
         """
         self._returning_to_form = False
+        values = self._user_input or saved
+        advanced = values.get(CONF_ADVANCED, {})
+        schema = _config_schema(
+            advanced_collapsed=all(value is None for value in advanced.values())
+        )
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(
-                CONFIG_SCHEMA, self._user_input or saved
-            ),
+            data_schema=self.add_suggested_values_to_schema(schema, values),
             errors={"base": self._connect_error} if self._connect_error else {},
             description_placeholders={"default_timeout": str(DEFAULT_TIMEOUT_SEC)},
         )

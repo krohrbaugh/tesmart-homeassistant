@@ -129,8 +129,8 @@ than removing and re-adding the device:
 
 1. In "Settings" -> "Devices & Services", click on the _TESmart_ integration.
 1. Open the device entry's ⋮ menu and choose "Reconfigure".
-1. Enter the new IP address (or hostname). To change the
-[port or timeout](#port-and-timeout), open "Advanced".
+1. Enter the new IP address (or hostname). The
+[port and timeout](#port-and-timeout) are under "Advanced".
 
     <img src="/assets/images/reconfigure.png" width="300">
 
