@@ -13,7 +13,7 @@ ENTITY_PLACEHOLDER_OUTPUTS_KEY = "output_count"
 
 # Configuration
 CONF_ADVANCED = "advanced"  # Form section; its fields are saved next to the address
-CONF_TIMEOUT_MIN_SEC = 0.2
+CONF_TIMEOUT_MIN_SEC = 0.25
 CONF_TIMEOUT_MAX_SEC = 2
 CONF_SCAN_INTERVAL_DEFAULT_SEC = 30
 CONF_SCAN_INTERVAL_MIN_SEC = 5

@@ -152,9 +152,9 @@ These are under "Advanced" when you add or reconfigure a device. Leave them empt
 to use the defaults.
 
 - **Port:** (default: 5000) The TCP port that the switch listens on.
-- **Timeout:** (default: 0.25 seconds) How long to wait for the switch to accept a
-connection, and for each reply, from 0.2 to 2 seconds. Try a longer timeout, such
-as 0.5 seconds, if your network is slow and the switch can't be added or is often
+- **Timeout:** (default: 0.5 seconds) How long to wait for the switch to accept a
+connection, and for each reply, from 0.25 to 2 seconds. Try a longer timeout, such
+as 1 second, if your network is slow and the switch can't be added or is often
 unavailable. A longer timeout makes detecting inputs slower: with 2 seconds, it
 takes about 26 seconds for a switch with 4 inputs. It also takes longer to notice
 that a switch is offline.
