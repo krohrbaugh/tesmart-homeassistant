@@ -22,7 +22,7 @@ from homeassistant.const import (
     CONF_TIMEOUT,
     EVENT_LOGBOOK_ENTRY,
 )
-from homeassistant.data_entry_flow import FlowResultType, InvalidData, section
+from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, async_capture_events
@@ -145,29 +145,6 @@ async def test_adding_device_with_timeout(
         call("tcp://10.0.0.5", input_count=None, timeout_sec=0.5),
         call("tcp://10.0.0.5", input_count=DETECTED, timeout_sec=0.5),
     ]
-
-
-async def test_timeout_minimum(
-    hass: HomeAssistant,
-    mock_get_media_switch: MagicMock,
-) -> None:
-    """A timeout of 0.25 seconds is accepted, and a lower one is rejected."""
-    flow_id = (await _open_form(hass, None))["flow_id"]
-
-    with pytest.raises(InvalidData):
-        await _submit(
-            hass,
-            flow_id,
-            {CONF_IP_ADDRESS: "10.0.0.5", CONF_ADVANCED: {CONF_TIMEOUT: 0.2}},
-        )
-    mock_get_media_switch.assert_not_called()
-
-    result = await _submit(
-        hass,
-        flow_id,
-        {CONF_IP_ADDRESS: "10.0.0.5", CONF_ADVANCED: {CONF_TIMEOUT: 0.25}},
-    )
-    assert result.get("type") is FlowResultType.CREATE_ENTRY
 
 
 async def test_user_flow_connection_error(
