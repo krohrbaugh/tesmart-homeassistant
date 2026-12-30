@@ -38,8 +38,8 @@ configured for it.
 [![Open your Home Assistant instance and open this repository in the Marketplace.][marketplace-badge]][marketplace-link]
 
 1. Click the button above to open this repository in the Home Assistant
-Marketplace. If asked, add it as a custom repository, which needs a GitHub
-connection.
+Marketplace. Alternatively, you can open the Marketplace in your Home
+Assistant instance, and search for "TESmart".
 1. Click "Install".
 1. Once it's installed, click the button below to add your TESmart switch. A
 first install doesn't need a restart.
