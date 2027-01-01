@@ -1,7 +1,7 @@
 -r requirements_lint.txt
 colorlog==6.12.0
-homeassistant==2026.12.3
+homeassistant==2026.12.4
 playwright==1.66.1
 pre-commit>=4.7.0
-pytest-homeassistant==2026.12.3
+pytest-homeassistant==2026.12.4
 teeheesmart==1.0.0
